@@ -148,6 +148,107 @@ impl Canvas {
         area
     }
 
+    /// Render one horizontal line composed of consecutive semantic-role spans.
+    /// Ideal for in-place diffs, rich list rows, and inline highlights.
+    pub fn spans(&mut self, area: Rect, segments: &[(&str, Role)]) {
+        let area = area.intersection(self.area());
+        if area.is_empty() {
+            return;
+        }
+        let mut x = usize::from(area.x);
+        let max_x = usize::from(area.right());
+        let y = usize::from(area.y);
+        for (raw, role) in segments {
+            if x >= max_x {
+                break;
+            }
+            let clean = plain(raw);
+            let avail = max_x - x;
+            let w = clean.width().min(avail);
+            if w > 0 {
+                self.text(x, y, avail, &clean, *role);
+                x += w;
+            }
+        }
+    }
+
+    /// Render a compact semantic badge (` label `) and return columns consumed.
+    pub fn badge(&mut self, area: Rect, label: &str, role: Role) -> u16 {
+        let area = area.intersection(self.area());
+        if area.is_empty() {
+            return 0;
+        }
+        let tag = format!(" {} ", plain(label));
+        let w = tag.width().min(usize::from(area.width)) as u16;
+        if w > 0 {
+            self.text(
+                usize::from(area.x),
+                usize::from(area.y),
+                usize::from(w),
+                &tag,
+                role,
+            );
+        }
+        w
+    }
+
+    /// Render a full-width status bar with left-aligned and right-aligned text.
+    pub fn status_bar(&mut self, area: Rect, left: &str, right: &str, role: Role) {
+        let area = area.intersection(self.area());
+        if area.is_empty() {
+            return;
+        }
+        let y = usize::from(area.y);
+        let x = usize::from(area.x);
+        let w = usize::from(area.width);
+        self.fill(x, y, w, role);
+        let r = plain(right);
+        let rw = r.width().min(w);
+        let lw = w.saturating_sub(rw + 1);
+        if lw > 0 {
+            self.text(x, y, lw, left, role);
+        }
+        if rw > 0 {
+            self.text(x + w - rw, y, rw, &r, role);
+        }
+    }
+
+    /// Render a keyboard shortcut hint bar (`key` highlighted, `label` muted).
+    pub fn keybar(&mut self, area: Rect, hints: &[(&str, &str)]) {
+        let area = area.intersection(self.area());
+        if area.is_empty() {
+            return;
+        }
+        let mut x = usize::from(area.x);
+        let max_x = usize::from(area.right());
+        let y = usize::from(area.y);
+        for (i, (key, label)) in hints.iter().enumerate() {
+            if x >= max_x {
+                break;
+            }
+            if i > 0 {
+                if x + 2 > max_x {
+                    break;
+                }
+                self.text(x, y, 2, "  ", Role::Muted);
+                x += 2;
+            }
+            let k = plain(key);
+            let kw = k.width();
+            if x + kw > max_x {
+                break;
+            }
+            self.text(x, y, kw, &k, Role::Accent);
+            x += kw;
+            let l = format!(" {}", plain(label));
+            let lw = l.width().min(max_x.saturating_sub(x));
+            if lw > 0 {
+                self.text(x, y, lw, &l, Role::Muted);
+                x += lw;
+            }
+        }
+    }
+
     /// A proportional scrollbar for a viewport.
     pub fn scroll_track(&mut self, area: Rect, view: Viewport, len: usize) {
         let a = area.intersection(self.area());

@@ -38,4 +38,22 @@ Use `Canvas::styled` with a resolved design. Split its `area()` with `Layout::ve
 
 Use `widget` or `stateful` with the re-exported Ratatui `widgets`, `symbols` and `traits` modules for tables, gauges, charts, scrollbars and custom controls. `document` supports headings, bullets and fenced code. Use `render_named` to brand inline pickers. See [the application tests](tests/application.rs).
 
+## Widget & control catalog
+
+| Control | Method / Type | Purpose |
+| --- | --- | --- |
+| Inline rich spans | `Canvas::spans` | Multi-role text on one row (in-place diffs, rich list rows) |
+| Semantic badge | `Canvas::badge` | Compact status/branch/mode tag returning columns consumed |
+| Status bar | `Canvas::status_bar` | Full-width header/footer with left and right-aligned text |
+| Shortcut hint bar | `Canvas::keybar` | Accented keycaps + muted labels clipped cleanly to width |
+| Tabs & breadcrumbs | `Canvas::tabs` | Selectable horizontal strip returning hit-test `Rect`s |
+| Modal dialog | `Canvas::dialog` | Centered bordered overlay with title, Markdown body, and footer |
+| Scrollbar | `Canvas::scroll_track` | Proportional thumb track for any `Viewport` |
+| Searchable table | `Table<T>` + `Row` | Snapshot-backed table with `bd-search` filtering and key preservation |
+| Filterable list | `List<T>` | Bounded 512-hit fuzzy picker with typed host actions |
+| Editable field | `Field` + `Canvas::field` | Grapheme-safe input with selection, caret tracking, and password masking |
+| Tree & choices | `Tree`, `Choice`, `Focus` | Collapsible hierarchies, disabled-aware selection, and modal focus traps |
+| Progress & activity | `Canvas::bar`, `spinner`, `scanner` | Measured bars, braille/ASCII spinners, and reduced-motion fallbacks |
+| Charts & sparklines | `Canvas::sparkline`, `chart` | Compact inline trend lines and multi-series terminal charts |
+
 `Canvas::field` keeps the caret in view on the current line. `Kind::Password` masks presentation only. The application still controls the lifetime of the underlying value. Use `Focus` to return to the previous control after a dialog closes. The active field gets keystrokes before global shortcuts.
