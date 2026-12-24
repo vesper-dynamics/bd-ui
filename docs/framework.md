@@ -2,6 +2,14 @@
 
 Start with [the meter](../examples/session.rs). Run `cargo run --locked --example session`. Its first draw prepares three rows. An unchanged application skips the next frame. Updating the meter changes one row. There is no terminal or async dependency in the example.
 
+## Framework boundaries
+
+`bd-ui` handles terminal layout, focus routing, typed controls, and rendering into Ratatui cells. It uses visual roles from [`bd-theme`](https://github.com/vesper-dynamics/bd-theme). [`bd-terminal`](https://github.com/vesper-dynamics/bd-terminal) owns terminal input and output, raw mode, alternate screens, and terminal restoration. The application owns its state, event loop, and effects.
+
+In [Spool](https://github.com/vesper-dynamics/spool), [the view](https://github.com/vesper-dynamics/spool/blob/main/src/view.rs) uses `Canvas::spans` to render inline changes and `Canvas::keybar` for shortcuts. [The application](https://github.com/vesper-dynamics/spool/blob/main/src/app.rs) owns selection and Git actions. Its event loop delivers input and presents frames through `bd-terminal`. The [showcase](https://github.com/vesper-dynamics/bd-showcase) exercises more of the widget catalog.
+
+For a native desktop window, use the [`bd-gui` framework guide](https://github.com/vesper-dynamics/bd-gui#build-a-native-application). Both frontends can call the same domain crates.
+
 ## Choosing the smallest interface
 
 | Need | Entry point | What stays with the caller |
