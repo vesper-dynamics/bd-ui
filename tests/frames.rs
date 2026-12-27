@@ -1,3 +1,4 @@
+#![cfg(feature = "terminal")]
 //! Exercise output without initializing a terminal backend.
 use bd_ui::{Item, List, Theme, render};
 fn list() -> List<u8> {

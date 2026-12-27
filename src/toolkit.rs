@@ -72,6 +72,8 @@ impl<'a, T> Palette<'a, T> {
         })
     }
 }
+pub use crate::command_menu::RegistryMenu;
+
 /// Single-cell activity cues. The caller owns timing and stops on completion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spinner {

@@ -1,3 +1,4 @@
+#![cfg(feature = "terminal")]
 //! Host-independent behavior and rendering invariants.
 use bd_ui::*;
 

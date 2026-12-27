@@ -1,3 +1,4 @@
+#![cfg(feature = "terminal")]
 //! Exercise the application contracts without a device or clock.
 use bd_ui::{interaction::*, schedule::*, surface::*, *};
 

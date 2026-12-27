@@ -44,12 +44,26 @@ workspace = true
 
 [dependencies]
 ab_glyph = { workspace = true, optional = true }
-bd-search.workspace = true
-ratatui-core.workspace = true
-ratatui-widgets.workspace = true
-unicode-segmentation.workspace = true
-unicode-width.workspace = true
-bd-theme.workspace = true
+bd-search = { workspace = true, optional = true }
+ratatui-core = { workspace = true, optional = true }
+ratatui-widgets = { workspace = true, optional = true }
+unicode-segmentation = { workspace = true, optional = true }
+unicode-width = { workspace = true, optional = true }
+bd-theme = { workspace = true, optional = true }
 
 [features]
-raster = ["dep:ab_glyph"]
+default = ["terminal"]
+terminal = ["dep:bd-search", "dep:ratatui-core", "dep:ratatui-widgets", "dep:unicode-segmentation", "dep:unicode-width", "dep:bd-theme"]
+raster = ["terminal", "dep:ab_glyph"]
+
+[[example]]
+name = "basic"
+required-features = ["terminal"]
+
+[[example]]
+name = "frame"
+required-features = ["terminal"]
+
+[[example]]
+name = "session"
+required-features = ["terminal"]

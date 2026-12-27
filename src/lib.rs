@@ -1,38 +1,68 @@
-//! Headless application state, documents, widgets and Ratatui layouts. Only the host can enter a screen,
+//! Renderer-neutral interaction models and optional terminal widgets. Only the host can enter a screen,
 //! consume physical keys, apply a choice or write rendered rows to a terminal.
 #![deny(missing_docs)]
+#[cfg(feature = "terminal")]
 mod canvas;
+pub mod command;
+#[cfg(feature = "terminal")]
+mod command_menu;
+#[cfg(feature = "terminal")]
 mod components;
 mod controls;
+#[cfg(feature = "terminal")]
 mod field;
+pub mod model;
+#[cfg(feature = "terminal")]
 pub use bd_search::{Query, Scan};
 pub use controls::{Bindings, Choice, Focus, Tree};
+#[cfg(feature = "terminal")]
 pub use field::{Field, Kind};
+#[cfg(feature = "terminal")]
 mod layout;
+#[cfg(feature = "terminal")]
 pub use bd_theme::{Border, Depth, Design, Ink, State};
+#[cfg(feature = "terminal")]
 pub use layout::{Frame, Split, Viewport, center};
+#[cfg(feature = "terminal")]
 pub use ratatui_core::layout::{Constraint, Direction, Flex, Layout, Margin, Position, Rect};
+#[cfg(feature = "terminal")]
 pub use ratatui_core::{style, symbols, text, widgets as traits};
+#[cfg(feature = "terminal")]
 pub use ratatui_widgets as widgets;
+#[cfg(feature = "terminal")]
 pub use ratatui_widgets::borders::Borders;
 
+#[cfg(feature = "terminal")]
 mod table;
+#[cfg(feature = "terminal")]
 pub use canvas::Canvas;
+#[cfg(feature = "terminal")]
 pub use table::{Row, Table};
+#[cfg(feature = "terminal")]
 pub use theme::Role;
+#[cfg(feature = "terminal")]
 mod encode;
+#[cfg(feature = "terminal")]
 pub mod history;
 #[cfg(feature = "raster")]
 pub mod raster;
+#[cfg(feature = "terminal")]
 mod render;
+#[cfg(feature = "terminal")]
 mod theme;
+#[cfg(feature = "terminal")]
 pub mod viewport;
+#[cfg(feature = "terminal")]
 use bd_search::Ranked;
+#[cfg(feature = "terminal")]
 pub use render::{Panel, render, render_named};
+#[cfg(feature = "terminal")]
 pub use theme::Theme;
+#[cfg(feature = "terminal")]
 use unicode_segmentation::UnicodeSegmentation;
 
 /// A display row with a typed host action. Only visible text participates in search.
+#[cfg(feature = "terminal")]
 pub struct Item<T> {
     label: String,
     value: String,
@@ -41,12 +71,14 @@ pub struct Item<T> {
 }
 
 /// All user-supplied strings are sanitized before measurement and rendering.
+#[cfg(feature = "terminal")]
 fn plain(text: &str) -> String {
     text.chars()
         .filter(|c| !c.is_control() && !matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
         .collect()
 }
 
+#[cfg(feature = "terminal")]
 impl<T> Item<T> {
     /// Construct a row with a short right-hand value and explanatory preview.
     pub fn new(label: &str, value: &str, detail: &str, action: T) -> Self {
@@ -67,6 +99,7 @@ impl<T> Item<T> {
 }
 
 /// Keyboard state for a short list. Load large sources through bounded retrieval first.
+#[cfg(feature = "terminal")]
 pub struct List<T> {
     title: String,
     items: Vec<Item<T>>,
@@ -77,6 +110,7 @@ pub struct List<T> {
     rejected: bool,
 }
 
+#[cfg(feature = "terminal")]
 impl<T> List<T> {
     /// Open with the first item focused and an empty filter.
     pub fn new(title: &str, items: Vec<Item<T>>) -> Self {
@@ -199,18 +233,27 @@ impl<T> List<T> {
     }
 }
 
+#[cfg(feature = "terminal")]
 pub mod interaction;
+#[cfg(feature = "terminal")]
 pub mod schedule;
+#[cfg(feature = "terminal")]
 pub mod surface;
 
+#[cfg(feature = "terminal")]
 pub mod document;
+#[cfg(feature = "terminal")]
 pub use bd_search::{Find, Progress};
 
+#[cfg(feature = "terminal")]
 pub mod chart;
+#[cfg(feature = "terminal")]
 pub mod data;
+#[cfg(feature = "terminal")]
 pub mod toolkit;
 
 /// Common types for an application or headless preview.
+#[cfg(feature = "terminal")]
 pub mod prelude {
     pub use crate::interaction::{Arrow, PointEvent, Router, Target, grid};
     pub use crate::schedule::Schedule;
@@ -221,7 +264,11 @@ pub mod prelude {
     };
 }
 
+#[cfg(feature = "terminal")]
 pub mod application;
+#[cfg(feature = "terminal")]
 pub mod panes;
+#[cfg(feature = "terminal")]
 pub mod scene;
+#[cfg(feature = "terminal")]
 pub mod views;

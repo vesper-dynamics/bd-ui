@@ -1,3 +1,4 @@
+#![cfg(feature = "terminal")]
 //! Validate the painted history surface independently of a terminal backend.
 use bd_ui::{
     Theme,

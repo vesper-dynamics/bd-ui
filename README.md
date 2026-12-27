@@ -57,3 +57,12 @@ Use `widget` or `stateful` with the re-exported Ratatui `widgets`, `symbols` and
 | Charts & sparklines | `Canvas::sparkline`, `chart` | Compact inline trend lines and multi-series terminal charts |
 
 `Canvas::field` keeps the caret in view on the current line. `Kind::Password` masks presentation only. The application still controls the lifetime of the underlying value. Use `Focus` to return to the previous control after a dialog closes. The active field gets keystrokes before global shortcuts.
+
+## Renderer-neutral interaction
+
+Consumers that don't need terminal rendering can use
+`bd-ui = { path = "../bd-ui", default-features = false }`. This builds the
+standard-library-only command registry, focus/choice/tree models, virtual
+row viewport, bounded stream and settings draft. Default features still
+provide the original terminal API. Shared command intents are never executed
+by a widget; the host checks current authority and availability.
