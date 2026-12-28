@@ -1,6 +1,10 @@
 # bd-ui
 
+<img align="right" src="assets/repo-mark.svg" alt="bd-ui repository mark: terminal view cells and selection" width="96" height="96">
+
 Build headless terminal interfaces using Ratatui cells, typed actions, independent views and reusable frame buffers. The application owns effects and the event loop. No Weft, terminal driver, model or async runtime is required.
+
+[Build & run](#try-it) · [Checks](scripts/check) · [Development checkpoint](HANDOFF.md) · [Baby Dragon](https://github.com/vesper-dynamics/baby-dragon)
 
 Read the [framework guide](docs/framework.md) or run `cargo run --locked --example session` for a minimal application with incremental output.
 

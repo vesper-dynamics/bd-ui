@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title id="title">bd-ui repository mark: terminal view cells and selection</title>
+  <rect x="3" y="3" width="90" height="90" rx="20" fill="#171321" stroke="#342942" stroke-width="2"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="19" y="20" width="58" height="56" rx="6" stroke="#bd9bf4" stroke-width="4"/><path d="M19 34H77M41 34V76" stroke="#bd9bf4" stroke-width="3"/><path d="M26 27H31M38 27H43" stroke="#f4f0fc" stroke-width="3"/><rect x="25" y="42" width="10" height="7" rx="1" fill="#bd9bf4" stroke="none"/><path d="M26 56H34M26 65H34M48 43H69M48 52H65M48 61H57" stroke="#f4f0fc" stroke-width="3"/>
+  </g>
+</svg>
