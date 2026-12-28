@@ -33,6 +33,7 @@ readme = "README.md"
 categories = ["command-line-interface"]
 keywords = ["tui", "widgets", "terminal", "ratatui"]
 name = "bd-ui"
+repository = "https://github.com/vesper-dynamics/bd-ui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
