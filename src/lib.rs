@@ -20,7 +20,9 @@ pub use field::{Field, Kind};
 #[cfg(feature = "terminal")]
 mod layout;
 #[cfg(feature = "terminal")]
-pub use bd_theme::{Border, Depth, Design, Ink, State};
+pub use bd_theme::settings::{resolve_user_theme, resolve_user_theme_from};
+#[cfg(feature = "terminal")]
+pub use bd_theme::{Border, Depth, Design, Ink, State, no_color};
 #[cfg(feature = "terminal")]
 pub use layout::{Frame, Split, Viewport, center};
 #[cfg(feature = "terminal")]

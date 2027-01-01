@@ -54,7 +54,7 @@ bd-theme = { workspace = true, optional = true }
 
 [features]
 default = ["terminal"]
-terminal = ["dep:bd-search", "dep:ratatui-core", "dep:ratatui-widgets", "dep:unicode-segmentation", "dep:unicode-width", "dep:bd-theme"]
+terminal = ["dep:bd-search", "dep:ratatui-core", "dep:ratatui-widgets", "dep:unicode-segmentation", "dep:unicode-width", "dep:bd-theme", "bd-theme/settings"]
 raster = ["terminal", "dep:ab_glyph"]
 
 [[example]]
