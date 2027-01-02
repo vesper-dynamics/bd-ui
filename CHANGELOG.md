@@ -1,6 +1,6 @@
 # Change history
 
-## 0.5.0-dev · 2027-01-02 · unreleased
+## 0.5.0 · 2027-01-02 · unreleased
 
 Renamed: `Canvas::styled` to `Canvas::new`, which takes a theme or design, `Canvas::try_sized` to `try_new`, `List::type_text` to `insert`, `toolkit::RegistryMenu` to `CommandMenu`, module `viewport` to `snapshot` with `parse` and `clip_to_anchor`, module `application` to `request`, `Ticket::cancelled` to `is_cancelled`. `render` takes `ListOptions` and replaces `render_named`.
 
