@@ -1,19 +1,20 @@
 //! Shared failure for typed search filters.
+use super::QueryError;
 
 /// Why a filter cannot select anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FilterError {
     /// The text is not one printable line within the size limit.
     Rejected,
-    /// The search expression is invalid, with a displayable reason.
-    Invalid(&'static str),
+    /// The search expression is invalid.
+    Invalid(QueryError),
 }
 impl FilterError {
     /// A short message for the user.
     pub const fn message(self) -> &'static str {
         match self {
             Self::Rejected => "enter a single line of at most 1024 bytes",
-            Self::Invalid(reason) => reason,
+            Self::Invalid(error) => error.message(),
         }
     }
 }

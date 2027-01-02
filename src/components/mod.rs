@@ -19,7 +19,7 @@ mod text_view;
 mod views;
 
 pub use activity::Spinner;
-pub use bd_search::{Find, Progress, Query, Scan};
+pub use bd_search::{Find, FindOptions, FindProgress, Query, QueryError, Scan};
 pub use chart::{Plot, Samples, Series};
 pub use command_menu::CommandMenu;
 pub use data_grid::{Column, DataGrid};

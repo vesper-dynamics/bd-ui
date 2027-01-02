@@ -1,5 +1,15 @@
 # Change history
 
+## 0.7.0 · Unreleased
+
+Follows the bd-search 0.6 names. Rendering and behavior are unchanged. There are no compatibility aliases.
+
+| 0.6 | 0.7 |
+| --- | --- |
+| `Progress` | `FindProgress` |
+| `Find::literal(revision, len, start, needle)` | `Find::literal(revision, len, start, needle, FindOptions::default())` |
+| `FilterError::Invalid(&'static str)` | `FilterError::Invalid(QueryError)` |
+
 ## 0.6.0 · Unreleased
 
 One public area and one name for each item, all re-exported from the crate root. Rendering and behavior are unchanged. There are no compatibility aliases.

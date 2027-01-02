@@ -1,6 +1,6 @@
 //! Searchable choices for a short list. The host applies the selected action.
 use crate::plain;
-use bd_search::{Query, Ranked};
+use bd_search::{Query, QueryError, Ranked};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// A display row with a typed host action. Only visible text participates in search.
@@ -49,7 +49,7 @@ impl<T> List<T> {
             items,
             query: String::new(),
             matches: Ranked::default(),
-            filter: Query::parse(""),
+            filter: Query::parse("").map_err(QueryError::message),
             cursor: 0,
             rejected: false,
         };
@@ -100,7 +100,7 @@ impl<T> List<T> {
         self.filter = if self.rejected {
             Err("Invalid filter · Ctrl+U clear")
         } else {
-            Query::parse(&self.query)
+            Query::parse(&self.query).map_err(QueryError::message)
         };
         if let Ok(filter) = &self.filter {
             for (id, item) in self.items.iter().enumerate() {
