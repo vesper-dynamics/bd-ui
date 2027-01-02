@@ -5,26 +5,76 @@ use ratatui_core::buffer::{Buffer, Cell};
 /// Default per-buffer cell budget, independent of aspect ratio.
 pub const CELLS: usize = 262_144;
 
+/// Bound a reported terminal size to one default surface. Ordinary sizes are
+/// unchanged. Larger ones show a 360 × 120 viewport at the top left.
+pub fn fit((width, height): (usize, usize)) -> (usize, usize) {
+    if width.saturating_mul(height) > CELLS {
+        (width.min(360), height.min(120))
+    } else {
+        (width, height)
+    }
+}
+
+/// Why a surface could not be allocated or drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SurfaceError {
+    /// A dimension is zero, exceeds u16 or exceeds the cell budget.
+    Size,
+    /// The cell grid could not be allocated.
+    Allocation,
+    /// A partial repaint came before the first complete draw.
+    NotDrawn,
+    /// The repaint range is empty or outside the surface.
+    Range,
+    /// A row could not be encoded.
+    Encoding,
+}
+impl std::fmt::Display for SurfaceError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Size => "invalid dimensions or surface budget exceeded",
+            Self::Allocation => "surface allocation failed",
+            Self::NotDrawn => "draw the initial scene first",
+            Self::Range => "invalid damage range",
+            Self::Encoding => "encoding failed",
+        })
+    }
+}
+impl std::error::Error for SurfaceError {}
+impl From<SurfaceError> for std::io::Error {
+    fn from(error: SurfaceError) -> Self {
+        Self::other(error)
+    }
+}
+
 impl Canvas {
-    /// Exact geometry, including wide and tall screens. Reject invalid sizes before allocation.
-    pub fn try_sized(
+    /// Exact geometry, including wide and tall screens. Reject zero, over-u16
+    /// and over-[`CELLS`] sizes before allocation.
+    pub fn try_new(
+        width: usize,
+        height: usize,
+        design: impl Into<Design>,
+    ) -> Result<Self, SurfaceError> {
+        Self::within(width, height, design.into(), CELLS)
+    }
+    pub(crate) fn within(
         w: usize,
         h: usize,
         design: Design,
         budget: usize,
-    ) -> Result<Self, &'static str> {
+    ) -> Result<Self, SurfaceError> {
         if w == 0
             || h == 0
             || w > u16::MAX as usize
             || h > u16::MAX as usize
             || w.checked_mul(h).is_none_or(|n| n > budget)
         {
-            return Err("invalid dimensions or surface budget exceeded");
+            return Err(SurfaceError::Size);
         }
         let mut content = Vec::new();
         content
             .try_reserve_exact(w * h)
-            .map_err(|_| "surface allocation failed")?;
+            .map_err(|_| SurfaceError::Allocation)?;
         content.resize(w * h, Cell::default());
         let area = Rect::new(0, 0, w as u16, h as u16);
         let mut result = Self {
@@ -120,15 +170,15 @@ impl Surface {
         size: (usize, usize),
         design: Design,
         paint: impl FnOnce(&mut Canvas),
-    ) -> Result<Output<'_>, &'static str> {
+    ) -> Result<Output<'_>, SurfaceError> {
         if self.current.as_ref().is_none_or(|c| c.size() != size) {
-            let a = Canvas::try_sized(size.0, size.1, design.clone(), self.budget)?;
-            let b = Canvas::try_sized(size.0, size.1, design.clone(), self.budget)?;
+            let a = Canvas::within(size.0, size.1, design.clone(), self.budget)?;
+            let b = Canvas::within(size.0, size.1, design.clone(), self.budget)?;
             self.current = Some(a);
             self.previous = Some(b);
             self.rows.clear();
         }
-        let canvas = self.current.as_mut().ok_or("uninitialized surface")?;
+        let canvas = self.current.as_mut().ok_or(SurfaceError::NotDrawn)?;
         canvas.design = design;
         canvas.clear(canvas.area());
         paint(canvas);
@@ -140,13 +190,10 @@ impl Surface {
         &mut self,
         range: std::ops::Range<usize>,
         paint: impl FnOnce(&mut Canvas),
-    ) -> Result<Output<'_>, &'static str> {
-        let c = self
-            .current
-            .as_mut()
-            .ok_or("draw the initial scene first")?;
+    ) -> Result<Output<'_>, SurfaceError> {
+        let c = self.current.as_mut().ok_or(SurfaceError::NotDrawn)?;
         if range.start >= range.end || range.end > c.size().1 {
-            return Err("invalid damage range");
+            return Err(SurfaceError::Range);
         }
         c.region(
             Rect::new(0, range.start as u16, c.area().width, range.len() as u16),
@@ -154,9 +201,9 @@ impl Surface {
         );
         self.finish(range)
     }
-    fn finish(&mut self, range: std::ops::Range<usize>) -> Result<Output<'_>, &'static str> {
-        let c = self.current.as_ref().ok_or("missing frame")?;
-        let prev = self.previous.as_mut().ok_or("missing comparison frame")?;
+    fn finish(&mut self, range: std::ops::Range<usize>) -> Result<Output<'_>, SurfaceError> {
+        let c = self.current.as_ref().ok_or(SurfaceError::NotDrawn)?;
+        let prev = self.previous.as_mut().ok_or(SurfaceError::NotDrawn)?;
         let (w, h) = c.size();
         let first = self.rows.len() != h;
         self.rows.resize_with(h, String::new);
@@ -170,7 +217,7 @@ impl Surface {
             let old = &mut prev.buffer.content[row];
             if first || cells != old {
                 self.rows[y] =
-                    encode::encode(&c.buffer, y as u16).map_err(|_| "encoding failed")?;
+                    encode::encode(&c.buffer, y as u16).map_err(|_| SurfaceError::Encoding)?;
                 old.clone_from_slice(cells);
                 stats.encoded += 1;
                 stats.bytes += self.rows[y].len();

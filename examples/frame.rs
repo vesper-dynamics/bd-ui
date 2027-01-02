@@ -2,7 +2,7 @@
 use bd_ui::{Canvas, Design, Frame, Role};
 
 fn main() -> Result<(), std::fmt::Error> {
-    let mut c = Canvas::styled(48, 8, Design::paper());
+    let mut c = Canvas::new(48, 8, Design::paper());
     let body = c.frame(c.area(), Frame::new("Throughput"));
     c.sparkline(
         body,

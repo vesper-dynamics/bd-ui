@@ -66,5 +66,5 @@ name = "frame"
 required-features = ["terminal"]
 
 [[example]]
-name = "session"
+name = "surface"
 required-features = ["terminal"]

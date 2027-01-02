@@ -12,4 +12,4 @@ cargo test --locked --all-features
 RUSTDOCFLAGS="${RUSTDOCFLAGS:-} -D warnings" cargo doc --locked --all-features --no-deps
 cargo run --locked --quiet --example basic
 cargo run --locked --quiet --example frame
-cargo run --locked --quiet --example session
+cargo run --locked --quiet --example surface

@@ -9,6 +9,6 @@ fn main() {
             Item::new("Packages", "", "Inspect versions", 2),
         ],
     );
-    choices.type_text("pkg");
+    choices.insert("pkg");
     assert_eq!(choices.selected(), Some(&2));
 }

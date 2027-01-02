@@ -198,7 +198,7 @@ impl Canvas {
                 child
             }
             _ => {
-                let Ok(child) = Self::try_sized(
+                let Ok(child) = Self::within(
                     area.width.into(),
                     area.height.into(),
                     self.design.clone(),

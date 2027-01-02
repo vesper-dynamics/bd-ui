@@ -6,11 +6,11 @@ use unicode_width::UnicodeWidthStr;
 /// Parse physical rows such as a visible tmux pane, with optional SGR attributes.
 /// Reject everything except printable text, row separators and supported styling.
 /// Rows are independent of shell input. Never supply an unbounded output stream.
-pub fn snapshot(text: &str, (cols, rows): (u16, u16)) -> Option<Panel> {
+pub fn parse(text: &str, (cols, rows): (u16, u16)) -> Option<Panel> {
     if text.len() > 4 * 1024 * 1024 {
         return None;
     }
-    let mut c = Canvas::try_sized(cols.into(), rows.into(), Theme::Mono.into(), CELLS).ok()?;
+    let mut c = Canvas::try_new(cols.into(), rows.into(), Theme::Mono).ok()?;
     let mut style = Style::reset();
     let mut lines = text.strip_suffix('\n').unwrap_or(text).split('\n');
     for y in 0..rows {
@@ -91,7 +91,7 @@ fn sgr(mut style: Style, codes: &str) -> Option<Style> {
 
 #[test]
 fn physical_rows_only() {
-    let p = snapshot("\x1b[38;2;100;30;4;3m猫x\nb\x1b[0m!\n", (3, 2)).unwrap();
+    let p = parse("\x1b[38;2;100;30;4;3m猫x\nb\x1b[0m!\n", (3, 2)).unwrap();
     assert_eq!(p.plain_rows(), ["猫x", "b!"]);
     assert!(p.styled_rows().unwrap()[1].contains(";38;2;100;30;4;3m"));
     for bad in [
@@ -104,13 +104,13 @@ fn physical_rows_only() {
         "\x1b[?1049h",
         "1\n2",
     ] {
-        assert!(snapshot(bad, (4, 1)).is_none(), "{bad:?}");
+        assert!(parse(bad, (4, 1)).is_none(), "{bad:?}");
     }
 }
 
 /// Keep a frozen viewport through resize. Clip rows around a zero-based
 /// anchor without reflowing or splitting a glyph. Scene handles horizontal clipping.
-pub fn anchored(panel: &Panel, row: u16, height: u16) -> Option<(Panel, u16)> {
+pub fn clip_to_anchor(panel: &Panel, row: u16, height: u16) -> Option<(Panel, u16)> {
     let area = panel.buffer.area;
     let width = usize::from(area.width);
     if height == 0
@@ -143,13 +143,13 @@ pub fn anchored(panel: &Panel, row: u16, height: u16) -> Option<(Panel, u16)> {
 
 #[test]
 fn clipping_follows_the_anchor_without_mutating_the_saved_rows() {
-    let source = snapshot("a\nb\nc\nd\n", (1, 4)).unwrap();
-    let (small, y) = anchored(&source, 3, 2).unwrap();
+    let source = parse("a\nb\nc\nd\n", (1, 4)).unwrap();
+    let (small, y) = clip_to_anchor(&source, 3, 2).unwrap();
     assert_eq!(y, 1);
     assert_eq!(small.plain_rows(), ["c", "d"]);
     assert_eq!(
-        anchored(&source, 3, 6).unwrap().0.plain_rows(),
+        clip_to_anchor(&source, 3, 6).unwrap().0.plain_rows(),
         ["a", "b", "c", "d"]
     );
-    assert!(anchored(&source, 0, 0).is_none());
+    assert!(clip_to_anchor(&source, 0, 0).is_none());
 }

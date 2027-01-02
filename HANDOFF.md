@@ -7,7 +7,9 @@
 - Re-exports `bd-theme` user theme resolution (`resolve_user_theme`, `no_color`)
   for terminal applications.
 - Only the top layer receives input; closing it restores focus and cursor.
-- Hosts own terminal I/O, clocks and shell policy.
+- `bd_terminal::runner` owns terminal I/O and the event loop. Applications own state,
+  timers and effects; Weft keeps its asynchronous prompt loop.
+- Without the `terminal` feature only the command registry and interaction models build.
 
 ## Broken or untested
 

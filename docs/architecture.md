@@ -22,10 +22,10 @@ Start at [application tests](../tests/application.rs) for borders, field masking
 
 ## Application framework
 
-[The framework guide](framework.md) covers the lifecycle, geometry, visibility, stale results and resource budgets. The surface owns raster and encoding work. A host passes its output to the terminal. The line provider and theme are separate from the document viewport. Search and input never execute actions.
+[The framework guide](framework.md) covers the lifecycle, geometry, visibility, stale results and resource budgets. The surface owns raster and encoding work. `bd_terminal::runner` presents its rows and owns the event loop. The line provider and theme are separate from the document viewport. Search and input never execute actions.
 
 ## Display inputs
 
-[Viewport import](../src/viewport.rs) accepts a bounded grid of physical rows with a restricted SGR vocabulary. It rejects extra rows, overflow, cursor movement, OSC and other controls. The caller must verify the source pane. A frozen image can follow an anchor through vertical clipping. Scene clips its horizontal edges, including wide glyphs. Growing reveals the original cells again. The snapshot cannot predict the terminal's own line reflow.
+[Snapshot import](../src/snapshot.rs) accepts a bounded grid of physical rows with a restricted SGR vocabulary. It rejects extra rows, overflow, cursor movement, OSC and other controls. The caller must verify the source pane. A frozen image can follow an anchor through vertical clipping. Scene clips its horizontal edges, including wide glyphs. Growing reveals the original cells again. The snapshot cannot predict the terminal's own line reflow.
 
 The optional [raster module](../src/raster.rs) converts a Panel and host-supplied outline fonts to opaque RGB8 for native placement over a live terminal. The first face sets the scale. Indexed colors use the standard cube, with a dark default background. Only the active panel needs pixels. The host decides what to do when an unsupported cluster, missing outline, invalid geometry or four-megapixel budget prevents rendering. Text mode remains available for accessibility and terminal-native fonts.

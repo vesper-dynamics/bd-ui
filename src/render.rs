@@ -133,27 +133,30 @@ impl<T> List<T> {
     }
 }
 
-/// Draw the active page. A field temporarily takes input focus over the filter.
-/// The form value is a preview until the host explicitly commits the edit.
+/// Optional parts of a rendered [`List`]. The default shows only the list.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ListOptions<'a> {
+    /// Title prefix naming the application.
+    pub application: &'a str,
+    /// Label and value of a form field that takes input focus over the filter.
+    /// The value is a preview until the host commits the edit.
+    pub field: Option<(&'a str, &'a str)>,
+    /// Alert that replaces the selected item's detail. Empty shows the detail.
+    pub message: &'a str,
+}
+
+/// Draw a list as a bounded, centered panel.
 pub fn render<T>(
     list: &List<T>,
     size: (u16, u16),
     theme: Theme,
-    field: Option<(&str, &str)>,
-    message: &str,
+    options: ListOptions<'_>,
 ) -> Panel {
-    render_named("", list, size, theme, field, message)
-}
-
-/// Render a picker with an application-supplied title prefix.
-pub fn render_named<T>(
-    application: &str,
-    list: &List<T>,
-    size: (u16, u16),
-    theme: Theme,
-    field: Option<(&str, &str)>,
-    message: &str,
-) -> Panel {
+    let ListOptions {
+        application,
+        field,
+        message,
+    } = options;
     let brand = if application.is_empty() {
         String::new()
     } else {

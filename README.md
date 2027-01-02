@@ -2,7 +2,7 @@
 
 <img align="right" src="assets/repo-mark.svg" alt="bd-ui repository mark: terminal view cells and selection" width="96" height="96">
 
-Build headless terminal interfaces using Ratatui cells, typed actions, independent views and reusable frame buffers. The application owns effects and the event loop. No Weft, terminal driver, model or async runtime is required.
+Build headless terminal interfaces using Ratatui cells, typed actions, independent views and reusable frame buffers. The application owns effects. `bd-terminal` supplies the event loop. No Weft, terminal driver, model or async runtime is required.
 
 [Build & run](#try-it) · [Checks](scripts/check) · [Development checkpoint](HANDOFF.md) · [Baby Dragon](https://github.com/vesper-dynamics/baby-dragon)
 
@@ -32,15 +32,15 @@ Keep action identity separate from display text. Invalid filters disable activat
 
 Use `Table<T>` for a refreshed snapshot. Implement `Row` with a focus key and searchable field. `replace` restores the matching key, `sort_by` changes tie order, and `visible` returns the window around selection. Search uses the same bd-search grammar as Weft history. Keep the source bounded in the host. Errors disable selection until the query is repaired.
 
-`Canvas::new(cols, rows, theme)` accepts positive u16 dimensions within 262,144 cells. Invalid or oversized requests fall back to a bounded 360 × 120 viewport. Use `Canvas::try_sized` to require exact dimensions. Draw clipped text, a scrolling input, relative bars and highlighted fields, then pass `finish().styled_rows()?` to the host. The [frame example](examples/frame.rs) draws a chart into a bordered region. Use `plain_rows()` for snapshots or a plain-text preview.
+`Canvas::new(cols, rows, design)` takes a theme or resolved design and accepts positive u16 dimensions within 262,144 cells. Invalid or oversized requests fall back to a bounded 360 × 120 viewport. Use `Canvas::try_new` to require exact dimensions. Draw clipped text, a scrolling input, relative bars and highlighted fields, then pass `finish().styled_rows()?` to the host. The [frame example](examples/frame.rs) draws a chart into a bordered region. Use `plain_rows()` for snapshots or a plain-text preview.
 
 ## Compose a view
 
-Use `Canvas::styled` with a resolved design. Split its `area()` with `Layout::vertical` or `horizontal` and use `Constraint` for lengths, ratios, minimums, maximums and flexible space. `Frame` returns the remaining inner rectangle after strokes and padding. `region` draws in local coordinates, including centered overlays. `Split` and `Viewport` handle resizing and lazy row ranges.
+Split a canvas's `area()` with `Layout::vertical` or `horizontal` and use `Constraint` for lengths, ratios, minimums, maximums and flexible space. `Frame` returns the remaining inner rectangle after strokes and padding. `region` draws in local coordinates, including centered overlays. `Split` and `Viewport` handle resizing and lazy row ranges.
 
 `Field` performs atomic grapheme edits, selections and optional masking. `Choice` skips disabled controls. `Focus` traps traversal in modal scopes. `Tree` hides collapsed descendants. Bind application messages through `Bindings`. The host still owns submission, clipboard permissions, persistence and timers. Keep large lists in your application and pass just the visible data to `Canvas::rows`. For cooperative fuzzy ranking use `Scan` and discard stale results on a query change.
 
-Use `widget` or `stateful` with the re-exported Ratatui `widgets`, `symbols` and `traits` modules for tables, gauges, charts, scrollbars and custom controls. `document` supports headings, bullets and fenced code. Use `render_named` to brand inline pickers. See [the application tests](tests/application.rs).
+Use `widget` or `stateful` with the re-exported Ratatui `widgets`, `symbols` and `traits` modules for tables, gauges, charts, scrollbars and custom controls. `document` supports headings, bullets and fenced code. Use `render` with `ListOptions` to brand inline pickers, show a form field or an alert. See [the application tests](tests/application.rs).
 
 ## Widget & control catalog
 

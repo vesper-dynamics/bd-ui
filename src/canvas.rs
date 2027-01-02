@@ -1,6 +1,6 @@
 //! A bounded cell surface for independent application views.
 use crate::{
-    Panel, Role, Theme, plain,
+    Panel, Role, plain,
     render::{clip, tail},
     theme::style,
 };
@@ -17,15 +17,12 @@ pub struct Canvas {
 }
 
 impl Canvas {
-    /// Bound the allocation even for nonsensical terminal sizes.
-    pub fn new(width: usize, height: usize, theme: Theme) -> Self {
-        Self::styled(width, height, theme.into())
-    }
-
-    /// Build a surface from an already resolved appearance snapshot.
-    pub fn styled(width: usize, height: usize, design: crate::Design) -> Self {
+    /// Always succeed: invalid or oversized requests are clamped to a bounded
+    /// viewport. Use [`try_new`](Self::try_new) to reject them instead.
+    pub fn new(width: usize, height: usize, design: impl Into<crate::Design>) -> Self {
+        let design = design.into();
         if (width > 360 || height > 120)
-            && let Ok(c) = Self::try_sized(width, height, design.clone(), crate::surface::CELLS)
+            && let Ok(c) = Self::try_new(width, height, design.clone())
         {
             return c;
         }
@@ -158,6 +155,9 @@ impl Canvas {
         }
     }
 }
+
+#[cfg(test)]
+use crate::Theme;
 
 #[test]
 fn geometry_and_untrusted_cells_are_bounded() {

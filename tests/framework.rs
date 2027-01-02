@@ -31,8 +31,15 @@ fn layout_focus_and_capture_share_bounds() {
 }
 #[test]
 fn budget_and_incremental_output() {
-    let design = Theme::Vesper.into();
-    assert!(Canvas::try_sized(usize::MAX, 2, design, 100).is_err());
+    let mut small = Surface::new(100);
+    assert_eq!(
+        small.draw((101, 1), Theme::Vesper.into(), |_| {}).err(),
+        Some(SurfaceError::Size)
+    );
+    assert_eq!(fit((520, 160)), (520, 160));
+    assert_eq!(fit((4000, 1000)), (360, 120));
+    assert_eq!(fit((4000, 100)), (360, 100));
+    assert!(Canvas::try_new(usize::MAX, 2, Theme::Vesper).is_err());
     let mut surface = Surface::default();
     let mut draw = |n| {
         surface
@@ -83,30 +90,7 @@ fn grapheme_hit_testing_is_lazy_and_wraps_tabs() {
 }
 
 #[test]
-fn scheduler_composes_with_application_and_damage() {
-    use bd_ui::application::*;
-    struct Counter(usize);
-    impl Application for Counter {
-        type Message = usize;
-        type Effect = ();
-        fn design(&self) -> Design {
-            Theme::Vesper.into()
-        }
-        fn update(&mut self, n: usize) -> (bool, Option<()>) {
-            self.0 += n;
-            (n > 0, None)
-        }
-        fn paint(&mut self, c: &mut Canvas) {
-            c.label(c.area(), &self.0.to_string(), Role::Body)
-        }
-    }
-    let mut s = Session::new(Counter(0), Surface::default());
-    assert!(s.frame((20, 4)).unwrap().is_some());
-    s.send(0);
-    assert!(s.frame((20, 4)).unwrap().is_none());
-    s.send(2);
-    s.send(1);
-    assert_eq!(s.frame((20, 4)).unwrap().unwrap().stats.encoded, 1);
+fn repaint_touches_only_the_damaged_rows() {
     let mut surface = Surface::default();
     let initial = surface
         .draw((20, 4), Theme::Vesper.into(), |c| {
@@ -125,7 +109,7 @@ fn scheduler_composes_with_application_and_damage() {
 
 #[test]
 fn peaks_gaps_column_geometry_and_disabled_commands() {
-    use bd_ui::{chart::*, data::*, toolkit::*};
+    use bd_ui::{chart::*, command::*, data::*, toolkit::CommandMenu};
     let mut history = History::new(4);
     for value in [Some(2), Some(u64::MAX), Some(0), None, Some(1)] {
         history.push(value)
@@ -148,14 +132,21 @@ fn peaks_gaps_column_geometry_and_disabled_commands() {
     );
     assert_eq!(visits, 6);
     assert_eq!(g.headers()[1].1.right(), 29);
-    let actions = [Command {
+    let registry = Registry::new(vec![Command {
         action: 42,
-        name: "No",
-        shortcut: "x",
-        enabled: false,
-    }];
-    assert!(Palette::new(&actions, "").unwrap().selected().is_none());
-    assert!(Palette::new(&actions, "re:[").is_err());
+        label: "No",
+        description: "",
+        availability: Availability::Disabled,
+        shortcut: None,
+    }])
+    .unwrap();
+    assert!(
+        CommandMenu::new(&registry, "")
+            .unwrap()
+            .selected()
+            .is_none()
+    );
+    assert!(CommandMenu::new(&registry, "re:[").is_err());
 }
 #[test]
 fn bubble_stops_at_modal() {
@@ -223,10 +214,10 @@ fn bounded_log_and_virtual_diff_share_a_surface() {
 
 #[test]
 fn late_results_and_ambiguous_chords_are_rejected() {
-    let mut slot = bd_ui::application::Latest::default();
+    let mut slot = bd_ui::request::Latest::default();
     let old = slot.begin();
     let new = slot.begin();
-    assert!(old.cancelled());
+    assert!(old.is_cancelled());
     assert!(!slot.deliver(&old, "old"));
     assert!(slot.deliver(&new, "fresh"));
     assert!(!slot.deliver(&new, "duplicate"));

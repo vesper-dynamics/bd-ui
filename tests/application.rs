@@ -60,13 +60,13 @@ fn truecolor_ascii_and_host_branding() {
     let mut design = Design::paper();
     design.style_mut(Role::Accent).fg = Ink::Rgb(1, 2, 3);
     design.border = Border::Ascii;
-    let mut c = Canvas::styled(40, 5, design);
+    let mut c = Canvas::new(40, 5, design);
     let a = c.frame(c.area(), Frame::new("Sample"));
     c.label(a, "hi", Role::Accent);
     let rows = c.finish().styled_rows().unwrap();
     assert!(rows[0].contains('+') && rows[1].contains("38;2;1;2;3"));
     let list = List::<()>::new("Choices", vec![]);
-    let rows = render(&list, (60, 15), Theme::Vesper, None, "")
+    let rows = render(&list, (60, 15), Theme::Vesper, ListOptions::default())
         .styled_rows()
         .unwrap();
     assert!(!rows.join("").contains("Weft"));

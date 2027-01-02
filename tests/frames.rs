@@ -1,6 +1,6 @@
 #![cfg(feature = "terminal")]
 //! Exercise output without initializing a terminal backend.
-use bd_ui::{Item, List, Theme, render};
+use bd_ui::{Item, List, ListOptions, Theme, render};
 fn list() -> List<u8> {
     List::new(
         "Config",
@@ -17,9 +17,9 @@ fn arrows_filter_and_percentages() {
     let mut state = list();
     state.move_by(1);
     assert_eq!(state.selected(), Some(&2));
-    state.type_text("~80 bluetoth");
+    state.insert("~80 bluetoth");
     assert_eq!(state.selected(), Some(&3));
-    let panel = render(&state, (80, 20), Theme::Vesper, None, "");
+    let panel = render(&state, (80, 20), Theme::Vesper, ListOptions::default());
     let text = panel
         .buffer
         .content()
@@ -27,7 +27,7 @@ fn arrows_filter_and_percentages() {
         .map(|c| c.symbol())
         .collect::<String>();
     assert!(text.contains("88%"));
-    state.type_text(" |");
+    state.insert(" |");
     assert_eq!(state.selected(), None);
     assert!(state.clear());
     state.move_by(-1);
@@ -45,7 +45,7 @@ fn narrow_frames_and_hostile_labels() {
             (),
         )],
     );
-    state.type_text("界");
+    state.insert("界");
     for size in [
         (0, 0),
         (1, 1),
@@ -56,7 +56,7 @@ fn narrow_frames_and_hostile_labels() {
         (320, 100),
     ] {
         for theme in Theme::ALL {
-            let panel = render(&state, size, theme, None, "");
+            let panel = render(&state, size, theme, ListOptions::default());
             assert!(panel.buffer.area.width + panel.left <= size.0);
             assert!(panel.buffer.area.height + panel.top <= size.1);
             let rows = panel.styled_rows().unwrap().join("");
@@ -76,11 +76,11 @@ fn exact_line_anchors_and_focus_survive_resize() {
     );
     state.focus(|n| *n == 2);
     assert_eq!(state.selected(), Some(&2));
-    state.type_text("^draft$");
+    state.insert("^draft$");
     assert_eq!(state.selected(), Some(&1));
     state.focus(|n| *n == 2);
     for size in [(80, 24), (33, 10), (180, 40)] {
-        let panel = render(&state, size, Theme::Mono, None, "");
+        let panel = render(&state, size, Theme::Mono, ListOptions::default());
         assert!(!panel.styled_rows().unwrap().join("").contains("38;5"));
         assert_eq!(state.selected(), Some(&1));
     }
@@ -89,15 +89,15 @@ fn exact_line_anchors_and_focus_survive_resize() {
 #[test]
 fn rejected_paste_cannot_activate_a_stale_selection() {
     let mut state = list();
-    state.type_text("bltth");
+    state.insert("bltth");
     assert_eq!(state.selected(), Some(&3));
-    state.type_text("line\n");
+    state.insert("line\n");
     assert_eq!(state.selected(), None);
     state.replace(vec![Item::new("Bluetooth", "", "", 3)]);
     assert_eq!(state.selected(), None);
     state.backspace();
     assert_eq!(state.selected(), Some(&3));
-    state.type_text(&"x".repeat(257));
+    state.insert(&"x".repeat(257));
     assert_eq!(state.selected(), None);
     assert!(state.clear());
     assert_eq!(state.selected(), Some(&3));
@@ -136,7 +136,7 @@ fn activity_frames_fit_one_cell_and_respect_motion_and_ascii() {
         let mut design: bd_ui::Design = Theme::Vesper.into();
         design.ascii = ascii;
         design.reduced_motion = reduced_motion;
-        let mut canvas = bd_ui::Canvas::styled(8, 1, design);
+        let mut canvas = bd_ui::Canvas::new(8, 1, design);
         canvas.spinner(canvas.area(), 1, "Work");
         assert_eq!(canvas.finish().buffer[(0, 0)].symbol(), expected);
     }
@@ -163,7 +163,7 @@ fn selected_spinners_hold_the_label_column_and_honor_the_design() {
             let mut design: bd_ui::Design = Theme::Mono.into();
             design.ascii = ascii;
             design.reduced_motion = reduced_motion;
-            let mut c = bd_ui::Canvas::styled(6, 1, design);
+            let mut c = bd_ui::Canvas::new(6, 1, design);
             c.spinner_with(c.area(), style, tick, "Wait");
             c.finish().plain_rows().remove(0)
         };
@@ -180,7 +180,7 @@ fn scanner_reflects_clips_and_stops_without_losing_its_track() {
         let mut design: Design = Theme::Mono.into();
         design.ascii = ascii;
         design.reduced_motion = reduced_motion;
-        let mut c = Canvas::styled(11, 2, design);
+        let mut c = Canvas::new(11, 2, design);
         c.text(0, 0, 11, "L         R", Role::Body);
         c.scanner(Rect::new(1, 0, width, 1), tick, Role::Error);
         c.finish().plain_rows().remove(0)

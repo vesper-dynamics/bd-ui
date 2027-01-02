@@ -1,6 +1,30 @@
 //! Retained modal stack. Dispatch each physical event once to the active state.
 use crate::{Canvas, Panel, Position, Rect, surface::CELLS};
 
+/// Why a layer was refused. The scene is unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SceneError {
+    /// The panel is empty, oversized or not anchored at its origin.
+    Layer,
+    /// All layers together exceed four surface budgets.
+    Budget,
+    /// 32 modals are already open.
+    Depth,
+    /// No layer has the requested index.
+    Missing,
+}
+impl std::fmt::Display for SceneError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Layer => "invalid layer",
+            Self::Budget => "scene budget exceeded",
+            Self::Depth => "modal depth exceeded",
+            Self::Missing => "missing layer",
+        })
+    }
+}
+impl std::error::Error for SceneError {}
+
 /// Cached image and host-owned focus, selection or model.
 pub struct Layer<T> {
     /// Local interaction state.
@@ -41,7 +65,7 @@ pub struct Scene<T> {
 }
 impl<T> Scene<T> {
     /// Allocate a scene with an aggregate limit of four surface budgets.
-    pub fn new(base: Layer<T>) -> Result<Self, &'static str> {
+    pub fn new(base: Layer<T>) -> Result<Self, SceneError> {
         let scene = Self {
             base,
             stack: vec![],
@@ -49,11 +73,11 @@ impl<T> Scene<T> {
         scene.check(&scene.base, None)?;
         Ok(scene)
     }
-    fn check(&self, l: &Layer<T>, skip: Option<usize>) -> Result<(), &'static str> {
+    fn check(&self, l: &Layer<T>, skip: Option<usize>) -> Result<(), SceneError> {
         let b = &l.panel.buffer;
         let n = usize::from(b.area.width) * usize::from(b.area.height);
         if n == 0 || n > CELLS || n != b.content.len() || b.area.x != 0 || b.area.y != 0 {
-            return Err("invalid layer");
+            return Err(SceneError::Layer);
         }
         if let Some(index) = skip {
             let total = self
@@ -63,7 +87,7 @@ impl<T> Scene<T> {
                 .map(|(_, v)| v.panel.buffer.content.len())
                 .sum::<usize>();
             if total + n > 4 * CELLS {
-                return Err("scene budget exceeded");
+                return Err(SceneError::Budget);
             }
         }
         Ok(())
@@ -72,18 +96,18 @@ impl<T> Scene<T> {
         std::iter::once(&self.base).chain(&self.stack)
     }
     /// Open a modal. At most 32 simultaneous modals.
-    pub fn push(&mut self, l: Layer<T>) -> Result<(), &'static str> {
+    pub fn push(&mut self, l: Layer<T>) -> Result<(), SceneError> {
         if self.stack.len() >= 32 {
-            return Err("modal depth exceeded");
+            return Err(SceneError::Depth);
         }
         self.check(&l, Some(self.stack.len() + 1))?;
         self.stack.push(l);
         Ok(())
     }
     /// Refresh any layer including the background at index zero.
-    pub fn replace(&mut self, index: usize, l: Layer<T>) -> Result<(), &'static str> {
+    pub fn replace(&mut self, index: usize, l: Layer<T>) -> Result<(), SceneError> {
         if index > self.stack.len() {
-            return Err("missing layer");
+            return Err(SceneError::Missing);
         }
         self.check(&l, Some(index))?;
         if index == 0 {

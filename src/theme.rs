@@ -1,6 +1,6 @@
 //! Indexed colors work without terminal probing. Selection has a text marker
 //! even in monochrome, where color conveys no information.
-pub use bd_theme::Theme;
+use bd_theme::{Role, Theme};
 use ratatui_core::style::{Color, Modifier, Style};
 
 pub(crate) struct Palette {
@@ -15,8 +15,6 @@ pub(crate) struct Palette {
 pub(crate) trait RenderTheme {
     fn palette(self) -> Palette;
 }
-
-pub use bd_theme::Role;
 
 fn color(ink: bd_theme::Ink) -> Color {
     match ink {

@@ -3,12 +3,12 @@ use crate::{Canvas, Query, Rect, Role, State, Viewport};
 
 /// A command menu derived from the renderer-neutral registry. The menu borrows
 /// the current registry, ranks visible labels and never returns disabled intents.
-pub struct RegistryMenu<'a, A> {
+pub struct CommandMenu<'a, A> {
     registry: &'a crate::command::Registry<A>,
     indices: Vec<usize>,
     cursor: usize,
 }
-impl<'a, A: Copy + Eq> RegistryMenu<'a, A> {
+impl<'a, A: Copy + Eq> CommandMenu<'a, A> {
     /// Filter commands by label. Disabled entries remain visible.
     pub fn new(
         registry: &'a crate::command::Registry<A>,
