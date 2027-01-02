@@ -1,6 +1,6 @@
 # Next work for bd-ui
 
-Benchmark rendering and filtering with large bounded snapshots. Check keyboard accessibility and crowded displays across Weft and bdprocess.
+Benchmark rendering and filtering with large bounded snapshots. Check keyboard accessibility and crowded displays across Weft and bd-process.
 
 ## Before release
 

@@ -8,7 +8,7 @@ Start with [the meter](../examples/surface.rs). Run `cargo run --locked --exampl
 
 In [Spool](https://github.com/vesper-dynamics/spool), [the view](https://github.com/vesper-dynamics/spool/blob/main/src/view.rs) uses `Canvas::spans` to render inline changes and `Canvas::keybar` for shortcuts. [The application](https://github.com/vesper-dynamics/spool/blob/main/src/app.rs) owns selection and Git actions. `bd_terminal::runner` delivers input, presents frames and releases the terminal for Git and the editor. The [showcase](https://github.com/vesper-dynamics/bd-showcase) exercises more of the widget catalog.
 
-For a native desktop window, use the [`bd-gui` framework guide](https://github.com/vesper-dynamics/bd-gui#build-a-native-application). Both frontends can call the same domain crates.
+For a native desktop window, use the [`bd-gui` framework guide](https://github.com/vesper-dynamics/bd-gui/blob/main/docs/foundation.md). Both frontends can call the same domain crates.
 
 ## Choosing the smallest interface
 

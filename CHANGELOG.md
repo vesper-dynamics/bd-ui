@@ -1,5 +1,9 @@
 # Change history
 
+## 0.8.0 · Unreleased
+
+Re-exports bd-theme 0.6, where parsing a `Theme` returns `UnknownTheme` instead of text. No name in this package changed, and neither did rendering.
+
 ## 0.7.0 · Unreleased
 
 Follows the bd-search 0.6 names. Rendering and behavior are unchanged. There are no compatibility aliases.
