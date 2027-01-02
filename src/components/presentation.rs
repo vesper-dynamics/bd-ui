@@ -72,7 +72,7 @@ impl Canvas {
     }
 
     /// Wrapped text with a safe Markdown subset for headings, bullets and fenced code.
-    pub fn document(&mut self, area: Rect, text: &str, scroll: u16) {
+    pub fn markdown(&mut self, area: Rect, text: &str, scroll: u16) {
         let mut code = false;
         let lines = text
             .lines()
@@ -143,7 +143,7 @@ impl Canvas {
                     ..Frame::new(title)
                 },
             );
-            modal.document(inner, body, 0);
+            modal.markdown(inner, body, 0);
         });
         area
     }

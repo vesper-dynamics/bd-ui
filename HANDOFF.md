@@ -2,6 +2,7 @@
 
 ## True now
 
+- The public API has nine areas with crate-root exports. See [the README](README.md#public-areas).
 - Draws terminal cells in memory: layers, focus, palettes, tables, charts, text
   viewports and spinners. See [the framework guide](docs/framework.md).
 - Re-exports `bd-theme` user theme resolution (`resolve_user_theme`, `no_color`)

@@ -4,23 +4,42 @@ use ab_glyph::{Font, FontArc, ScaleFont, point};
 use ratatui_core::style::{Color, Modifier};
 use unicode_width::UnicodeWidthStr;
 
+/// Why a font was rejected or a panel needs its text fallback.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RasterError {
+    /// The bytes are not a supported outline font.
+    InvalidFont,
+    /// The panel or cell size is invalid, or exceeds the pixel budget.
+    Geometry,
+    /// No supplied face can draw one of the clusters.
+    MissingGlyph,
+}
+impl std::fmt::Display for RasterError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::InvalidFont => "invalid font",
+            Self::Geometry => "invalid raster geometry or pixel budget exceeded",
+            Self::MissingGlyph => "no font can draw this text",
+        })
+    }
+}
+impl std::error::Error for RasterError {}
+
 /// Ordered outline faces supplied by the application. The first face sets the cell advance.
 #[derive(Default)]
 pub struct Fonts(Vec<FontArc>);
 
 impl Fonts {
-    /// Add an in-memory TrueType or OpenType face. Invalid fonts are ignored.
-    pub fn add(&mut self, bytes: Vec<u8>) -> bool {
-        if let Ok(font) = FontArc::try_from_vec(bytes) {
-            self.0.push(font);
-            return true;
-        }
-        false
+    /// Add an in-memory TrueType or OpenType face. An invalid font changes nothing.
+    pub fn add(&mut self, bytes: Vec<u8>) -> Result<(), RasterError> {
+        let font = FontArc::try_from_vec(bytes).map_err(|_| RasterError::InvalidFont)?;
+        self.0.push(font);
+        Ok(())
     }
 
     /// Produce packed RGB8 data, top row first. Fall back to text on missing
     /// outlines, complex clusters, invalid cell sizes or images over 4 Mpixels.
-    pub fn paint(&self, panel: &Panel, cell: (usize, usize)) -> Option<Vec<u8>> {
+    pub fn rasterize(&self, panel: &Panel, cell: (usize, usize)) -> Result<Vec<u8>, RasterError> {
         let (cw, ch) = cell;
         let area = panel.buffer.area;
         if !(3..=64).contains(&cw)
@@ -30,16 +49,20 @@ impl Fonts {
             || area.is_empty()
             || panel.buffer.content.len() != area.area() as usize
         {
-            return None;
+            return Err(RasterError::Geometry);
         }
         let width = cw * usize::from(area.width);
         let height = ch * usize::from(area.height);
-        let count = width.checked_mul(height)?;
+        let count = width.checked_mul(height).ok_or(RasterError::Geometry)?;
         if count > 4 * 1024 * 1024 {
-            return None;
+            return Err(RasterError::Geometry);
         }
 
-        let primary = self.0.first()?.as_scaled(ch as f32);
+        let primary = self
+            .0
+            .first()
+            .ok_or(RasterError::MissingGlyph)?
+            .as_scaled(ch as f32);
         let scale = (cw as f32 / primary.h_advance(primary.glyph_id('M'))).min(1.0) * ch as f32;
         let mut pixels = vec![0; count * 3];
         for row in 0..area.height {
@@ -49,7 +72,7 @@ impl Fonts {
                 let text = c.symbol();
                 let cells = text.width().clamp(1, 2);
                 if cells > usize::from(area.width - col) {
-                    return None;
+                    return Err(RasterError::Geometry);
                 }
                 let w = cells * cw;
                 let start = (usize::from(row) * ch * width + usize::from(col) * cw) * 3;
@@ -67,22 +90,26 @@ impl Fonts {
                 }
                 if text != " " && !c.modifier.contains(Modifier::HIDDEN) {
                     let mut chars = text.chars();
-                    let symbol = chars.next()?;
+                    let symbol = chars.next().ok_or(RasterError::MissingGlyph)?;
                     if chars.next().is_some() || symbol.is_control() {
-                        return None;
+                        return Err(RasterError::MissingGlyph);
                     }
-                    let glyph = self.0.iter().find_map(|font| {
-                        let id = font.glyph_id(symbol);
-                        if id.0 == 0 {
-                            return None;
-                        }
-                        let scaled = font.as_scaled(scale);
-                        let left = (w as f32 - scaled.h_advance(id)) / 2.0;
-                        let baseline = (ch as f32 - scale) / 2.0 + scaled.ascent();
-                        font.outline_glyph(
-                            id.with_scale_and_position(scale, point(left, baseline.round())),
-                        )
-                    })?;
+                    let glyph = self
+                        .0
+                        .iter()
+                        .find_map(|font| {
+                            let id = font.glyph_id(symbol);
+                            if id.0 == 0 {
+                                return None;
+                            }
+                            let scaled = font.as_scaled(scale);
+                            let left = (w as f32 - scaled.h_advance(id)) / 2.0;
+                            let baseline = (ch as f32 - scale) / 2.0 + scaled.ascent();
+                            font.outline_glyph(
+                                id.with_scale_and_position(scale, point(left, baseline.round())),
+                            )
+                        })
+                        .ok_or(RasterError::MissingGlyph)?;
                     let origin = glyph.px_bounds().min;
                     glyph.draw(|x, y, coverage| {
                         let x = origin.x as i32 + x as i32;
@@ -105,7 +132,7 @@ impl Fonts {
                 col += cells as u16;
             }
         }
-        Some(pixels)
+        Ok(pixels)
     }
 }
 
@@ -123,7 +150,7 @@ fn rgb(c: Color, default: [u8; 3]) -> [u8; 3] {
             let n = match named {
                 Color::Indexed(index) => index,
                 _ => {
-                    let v = crate::encode::ansi(named);
+                    let v = crate::render::encode::ansi(named);
                     if v >= 60 { v - 52 } else { v }
                 }
             };
@@ -151,8 +178,8 @@ fn palette_and_geometry_are_bounded() {
     assert_eq!(rgb(Color::Indexed(60), [0; 3]), [95, 95, 135]);
     assert_eq!(rgb(Color::LightBlue, [0; 3]), [0, 0, 255]);
     let mut fonts = Fonts::default();
-    assert!(!fonts.add(vec![1, 2, 3]));
+    assert_eq!(fonts.add(vec![1, 2, 3]), Err(RasterError::InvalidFont));
     let panel = crate::Canvas::new(2, 1, crate::Theme::Mono).finish();
-    assert!(fonts.paint(&panel, (9, 19)).is_none());
-    assert!(fonts.paint(&panel, (usize::MAX, 1)).is_none());
+    assert!(fonts.rasterize(&panel, (9, 19)).is_err());
+    assert!(fonts.rasterize(&panel, (usize::MAX, 1)).is_err());
 }

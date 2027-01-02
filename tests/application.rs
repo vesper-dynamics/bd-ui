@@ -10,7 +10,7 @@ fn no_modal_or_password_leaks() {
     assert!(!f.select(&1));
     assert!(f.pop());
     assert_eq!(f.current(), Some(&2));
-    let mut input = Field::new(Kind::Password, 64);
+    let mut input = Field::new(FieldKind::Password, 64);
     assert!(input.insert("猫👩‍💻"));
     input.delete(true);
     assert_eq!(input.display(false), "•");
@@ -18,7 +18,7 @@ fn no_modal_or_password_leaks() {
     assert!(input.copy().is_none());
     assert!(!input.insert("oops\n"));
     assert_eq!(input.value(), "猫");
-    let mut n = Field::new(Kind::Number, 2);
+    let mut n = Field::new(FieldKind::Number, 2);
     assert!(!n.insert("1a"));
     assert!(n.insert("23"));
     assert!(!n.insert("4"));
@@ -66,7 +66,8 @@ fn truecolor_ascii_and_host_branding() {
     let rows = c.finish().styled_rows().unwrap();
     assert!(rows[0].contains('+') && rows[1].contains("38;2;1;2;3"));
     let list = List::<()>::new("Choices", vec![]);
-    let rows = render(&list, (60, 15), Theme::Vesper, ListOptions::default())
+    let rows = list
+        .render((60, 15), Theme::Vesper, ListOptions::default())
         .styled_rows()
         .unwrap();
     assert!(!rows.join("").contains("Weft"));
@@ -84,13 +85,13 @@ fn chart_uses_its_whole_height_and_scales_only_visible_points() {
 
 #[test]
 fn caret_survives_narrow_views_and_snapshots_keep_wide_graphemes() {
-    let mut field = Field::new(Kind::Text, 128);
+    let mut field = Field::new(FieldKind::Text, 128);
     assert!(field.insert("猫abcdefg"));
     field.move_by(-7, false);
     let mut canvas = Canvas::new(8, 3, Theme::default());
     canvas.field(Rect::new(0, 0, 5, 1), &field, true, "");
     canvas.field(Rect::new(0, 1, 1, 1), &field, true, "");
-    let mut secret = Field::new(Kind::Password, 16);
+    let mut secret = Field::new(FieldKind::Password, 16);
     assert!(secret.insert("secret"));
     canvas.field(Rect::new(0, 2, 8, 1), &secret, true, "");
     assert_eq!(canvas.finish().plain_rows(), ["猫▏a…", "▏", "••••••▏"]);

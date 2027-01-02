@@ -322,6 +322,27 @@ impl TextView {
     }
 }
 
+/// Why hidden ranges do not form a valid projection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FoldError {
+    /// A range hides no lines.
+    Empty,
+    /// Ranges overlap or are not ascending.
+    Order,
+    /// A range ends beyond the document.
+    Bounds,
+}
+impl std::fmt::Display for FoldError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Empty => "empty fold range",
+            Self::Order => "fold ranges overlap or are out of order",
+            Self::Bounds => "fold range is outside the document",
+        })
+    }
+}
+impl std::error::Error for FoldError {}
+
 /// Project ordered hidden logical line ranges without copying document text.
 /// Rebuild from rebased fold anchors when the snapshot changes.
 pub struct Folded<'a, L> {
@@ -332,16 +353,22 @@ pub struct Folded<'a, L> {
 }
 impl<'a, L: Lines> Folded<'a, L> {
     /// Supply ascending, disjoint, nonempty ranges in original logical lines.
-    pub fn new(
+    pub fn try_new(
         source: &'a L,
         hidden: impl IntoIterator<Item = Range<usize>>,
-    ) -> Result<Self, &'static str> {
+    ) -> Result<Self, FoldError> {
         let mut skips = vec![];
         let mut last = 0;
         let mut count = 0;
         for range in hidden {
-            if range.is_empty() || range.start < last || range.end > source.lines() {
-                return Err("invalid fold range");
+            if range.is_empty() {
+                return Err(FoldError::Empty);
+            }
+            if range.start < last {
+                return Err(FoldError::Order);
+            }
+            if range.end > source.lines() {
+                return Err(FoldError::Bounds);
             }
             last = range.end;
             let index = range.start - count;

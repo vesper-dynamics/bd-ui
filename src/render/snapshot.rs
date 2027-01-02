@@ -1,38 +1,60 @@
 //! Import a bounded, already rendered grid. Never pass the original controls to a terminal.
-use crate::{Canvas, Panel, Theme, surface::CELLS};
+use crate::{Canvas, Panel, Theme, render::MAX_SURFACE_CELLS};
 use ratatui_core::style::{Color, Modifier, Style};
 use unicode_width::UnicodeWidthStr;
+
+/// Why rendered rows could not be imported.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SnapshotError {
+    /// The grid is empty, or the text or cells exceed their budget.
+    Size,
+    /// A control character or unsupported escape sequence.
+    Control,
+    /// Rows do not fit the stated grid.
+    Geometry,
+}
+impl std::fmt::Display for SnapshotError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Size => "snapshot size is invalid or over budget",
+            Self::Control => "unsupported control in snapshot",
+            Self::Geometry => "snapshot rows do not match the grid",
+        })
+    }
+}
+impl std::error::Error for SnapshotError {}
 
 /// Parse physical rows such as a visible tmux pane, with optional SGR attributes.
 /// Reject everything except printable text, row separators and supported styling.
 /// Rows are independent of shell input. Never supply an unbounded output stream.
-pub fn parse(text: &str, (cols, rows): (u16, u16)) -> Option<Panel> {
+pub fn parse(text: &str, (cols, rows): (u16, u16)) -> Result<Panel, SnapshotError> {
     if text.len() > 4 * 1024 * 1024 {
-        return None;
+        return Err(SnapshotError::Size);
     }
-    let mut c = Canvas::try_new(cols.into(), rows.into(), Theme::Mono).ok()?;
+    let mut c =
+        Canvas::try_new(cols.into(), rows.into(), Theme::Mono).map_err(|_| SnapshotError::Size)?;
     let mut style = Style::reset();
     let mut lines = text.strip_suffix('\n').unwrap_or(text).split('\n');
     for y in 0..rows {
-        let mut line = lines.next()?;
+        let mut line = lines.next().ok_or(SnapshotError::Geometry)?;
         let mut x = 0;
         while !line.is_empty() {
             if let Some(sequence) = line.strip_prefix("\x1b[") {
-                let (codes, tail) = sequence.split_once('m')?;
+                let (codes, tail) = sequence.split_once('m').ok_or(SnapshotError::Control)?;
                 if codes.len() > 128 || !codes.bytes().all(|b| b.is_ascii_digit() || b == b';') {
-                    return None;
+                    return Err(SnapshotError::Control);
                 }
-                style = sgr(style, codes)?;
+                style = sgr(style, codes).ok_or(SnapshotError::Control)?;
                 line = tail;
             } else {
                 let stop = line.find('\x1b').unwrap_or(line.len());
                 let run = &line[..stop];
                 if stop == 0 || crate::plain(run) != run {
-                    return None;
+                    return Err(SnapshotError::Control);
                 }
                 let width = run.width();
                 if width > usize::from(cols - x) || width == 0 {
-                    return None;
+                    return Err(SnapshotError::Geometry);
                 }
                 c.buffer.set_stringn(x, y, run, width, style);
                 x += width as u16;
@@ -40,7 +62,10 @@ pub fn parse(text: &str, (cols, rows): (u16, u16)) -> Option<Panel> {
             }
         }
     }
-    lines.next().is_none().then(|| c.finish())
+    if lines.next().is_some() {
+        return Err(SnapshotError::Geometry);
+    }
+    Ok(c.finish())
 }
 
 fn sgr(mut style: Style, codes: &str) -> Option<Style> {
@@ -104,7 +129,7 @@ fn physical_rows_only() {
         "\x1b[?1049h",
         "1\n2",
     ] {
-        assert!(parse(bad, (4, 1)).is_none(), "{bad:?}");
+        assert!(parse(bad, (4, 1)).is_err(), "{bad:?}");
     }
 }
 
@@ -119,7 +144,7 @@ pub fn clip_to_anchor(panel: &Panel, row: u16, height: u16) -> Option<(Panel, u1
         || area.y != 0
         || width == 0
         || width * usize::from(area.height) != panel.buffer.content.len()
-        || panel.buffer.content.len() > CELLS
+        || panel.buffer.content.len() > MAX_SURFACE_CELLS
     {
         return None;
     }

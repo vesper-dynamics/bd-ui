@@ -1,7 +1,7 @@
 //! Bounded editable fields. A paste is one insertion, never a submit event.
 use crate::{
     Canvas, Rect, Role,
-    render::{clip, tail},
+    render::panel::{clip, tail},
 };
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
@@ -9,7 +9,7 @@ use unicode_width::UnicodeWidthStr;
 
 /// Accepted input and display policy.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
+pub enum FieldKind {
     /// Single line.
     Text,
     /// Multiple lines separated by LF.
@@ -22,7 +22,7 @@ pub enum Kind {
 
 /// An editable value with grapheme-based selection. No Debug or implicit clipboard.
 pub struct Field {
-    kind: Kind,
+    kind: FieldKind,
     limit: usize,
     text: String,
     cursor: usize,
@@ -30,7 +30,7 @@ pub struct Field {
 }
 impl Field {
     /// Start empty with a UTF-8 byte ceiling.
-    pub fn new(kind: Kind, limit: usize) -> Self {
+    pub fn new(kind: FieldKind, limit: usize) -> Self {
         Self {
             kind,
             limit,
@@ -49,7 +49,7 @@ impl Field {
     }
     /// Selected non-secret text, if any.
     pub fn copy(&self) -> Option<&str> {
-        (self.kind != Kind::Password && self.anchor != self.cursor)
+        (self.kind != FieldKind::Password && self.anchor != self.cursor)
             .then(|| &self.text[self.selection()])
     }
     /// Select the entire value.
@@ -74,8 +74,8 @@ impl Field {
         let range = self.selection();
         if addition.len() > self.limit - (self.text.len() - range.len())
             || addition.chars().any(|c| {
-                (self.kind == Kind::Number && !c.is_ascii_digit())
-                    || (c.is_control() && !(self.kind == Kind::Multiline && c == '\n'))
+                (self.kind == FieldKind::Number && !c.is_ascii_digit())
+                    || (c.is_control() && !(self.kind == FieldKind::Multiline && c == '\n'))
                     || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
             })
         {
@@ -100,7 +100,7 @@ impl Field {
         self.insert("");
     }
     fn visible(&self, s: &str) -> String {
-        if self.kind == Kind::Password {
+        if self.kind == FieldKind::Password {
             "•".repeat(s.graphemes(true).count())
         } else {
             s.to_owned()

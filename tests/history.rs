@@ -1,12 +1,9 @@
 #![cfg(feature = "terminal")]
 //! Validate the painted history surface independently of a terminal backend.
-use bd_ui::{
-    Theme,
-    history::{Row, capacity, render},
-};
+use bd_ui::{HistoryPicker, HistoryRow, Theme};
 
-fn result(command: &str, selected: bool) -> Row<'_> {
-    Row {
+fn result(command: &str, selected: bool) -> HistoryRow<'_> {
+    HistoryRow {
         command,
         selected,
         directory: "/work",
@@ -20,12 +17,19 @@ fn result(command: &str, selected: bool) -> Row<'_> {
 #[test]
 fn best_hit_touches_the_filter_and_filter_stays_put() {
     let size = (100, 30);
-    let slots = capacity(size, 42);
+    let slots = HistoryPicker::capacity(size, 42);
     let entries = [result("echo other", false), result("echo best", true)];
-    let draw = |query, rows: &[Row<'_>]| {
-        render(size, Theme::Matrix, query, None, rows.len(), slots, rows)
-            .styled_rows()
-            .unwrap()
+    let draw = |query, rows: &[HistoryRow<'_>]| {
+        HistoryPicker {
+            query,
+            error: None,
+            total: rows.len(),
+            slots,
+            rows,
+        }
+        .render(size, Theme::Matrix)
+        .styled_rows()
+        .unwrap()
     };
     let initial = draw("", &entries);
     let filtered = draw("best", &entries[1..]);
@@ -52,16 +56,15 @@ fn narrow_unicode_late_match_and_untrusted_text() {
     row.highlights = std::slice::from_ref(&span);
     let query = format!("{}\u{202e}café", "é".repeat(90));
     for size in [(0, 0), (1, 1), (4, 3), (5, 7), (27, 10), (150, 40)] {
-        let slots = capacity(size, 1);
-        let panel = render(
-            size,
-            Theme::Matrix,
-            &query,
-            None,
-            1,
+        let slots = HistoryPicker::capacity(size, 1);
+        let panel = HistoryPicker {
+            query: &query,
+            error: None,
+            total: 1,
             slots,
-            std::slice::from_ref(&row),
-        );
+            rows: std::slice::from_ref(&row),
+        }
+        .render(size, Theme::Matrix);
         assert!(panel.buffer.area.width <= size.0 && panel.buffer.area.height <= size.1);
         let rows = panel.styled_rows().unwrap();
         let text = rows.join("");

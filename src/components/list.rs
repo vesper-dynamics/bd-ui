@@ -4,14 +4,14 @@ use bd_search::{Query, Ranked};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// A display row with a typed host action. Only visible text participates in search.
-pub struct Item<T> {
+pub struct ListItem<T> {
     pub(crate) label: String,
     pub(crate) value: String,
     pub(crate) detail: String,
     action: T,
 }
 
-impl<T> Item<T> {
+impl<T> ListItem<T> {
     /// Construct a row with a short right-hand value and explanatory preview.
     pub fn new(label: &str, value: &str, detail: &str, action: T) -> Self {
         Self {
@@ -33,7 +33,7 @@ impl<T> Item<T> {
 /// Keyboard state for a short list. Load large sources through bounded retrieval first.
 pub struct List<T> {
     pub(crate) title: String,
-    pub(crate) items: Vec<Item<T>>,
+    pub(crate) items: Vec<ListItem<T>>,
     pub(crate) query: String,
     pub(crate) matches: Ranked<512>,
     pub(crate) filter: Result<Query, &'static str>,
@@ -43,7 +43,7 @@ pub struct List<T> {
 
 impl<T> List<T> {
     /// Open with the first item focused and an empty filter.
-    pub fn new(title: &str, items: Vec<Item<T>>) -> Self {
+    pub fn new(title: &str, items: Vec<ListItem<T>>) -> Self {
         let mut list = Self {
             title: plain(title),
             items,
@@ -69,7 +69,7 @@ impl<T> List<T> {
     }
 
     /// Rebuild after a value changes. Preserve the selected row when still visible.
-    pub fn replace(&mut self, items: Vec<Item<T>>) {
+    pub fn replace(&mut self, items: Vec<ListItem<T>>) {
         let previous = self.selected_id();
         self.items = items;
         self.refresh();
@@ -85,7 +85,7 @@ impl<T> List<T> {
     /// Refresh a changing list by domain identity rather than old position.
     /// The key must be unique and stable across snapshots. A missing action
     /// falls back to the first visible match. Invalid filters stay rejected.
-    pub fn replace_by_key<K: Eq>(&mut self, items: Vec<Item<T>>, key: impl Fn(&T) -> K) {
+    pub fn replace_by_key<K: Eq>(&mut self, items: Vec<ListItem<T>>, key: impl Fn(&T) -> K) {
         let selected = self.selected().map(&key);
         self.items = items;
         self.refresh();

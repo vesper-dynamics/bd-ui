@@ -1,19 +1,10 @@
 //! Reusable frame storage and row damage. The terminal still owns physical presentation.
-use crate::{Canvas, Design, Rect, Role, encode};
+use super::encode;
+use crate::{Canvas, Design, Rect, Role};
 use ratatui_core::buffer::{Buffer, Cell};
 
 /// Default per-buffer cell budget, independent of aspect ratio.
-pub const CELLS: usize = 262_144;
-
-/// Bound a reported terminal size to one default surface. Ordinary sizes are
-/// unchanged. Larger ones show a 360 × 120 viewport at the top left.
-pub fn fit((width, height): (usize, usize)) -> (usize, usize) {
-    if width.saturating_mul(height) > CELLS {
-        (width.min(360), height.min(120))
-    } else {
-        (width, height)
-    }
-}
+pub const MAX_SURFACE_CELLS: usize = 262_144;
 
 /// Why a surface could not be allocated or drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,13 +40,13 @@ impl From<SurfaceError> for std::io::Error {
 
 impl Canvas {
     /// Exact geometry, including wide and tall screens. Reject zero, over-u16
-    /// and over-[`CELLS`] sizes before allocation.
+    /// and over-[`MAX_SURFACE_CELLS`] sizes before allocation.
     pub fn try_new(
         width: usize,
         height: usize,
         design: impl Into<Design>,
     ) -> Result<Self, SurfaceError> {
-        Self::within(width, height, design.into(), CELLS)
+        Self::within(width, height, design.into(), MAX_SURFACE_CELLS)
     }
     pub(crate) fn within(
         w: usize,
@@ -127,7 +118,7 @@ impl Canvas {
 
 /// Work actually performed on a frame.
 #[derive(Clone, Copy, Default, Debug)]
-pub struct Stats {
+pub struct SurfaceStats {
     /// Rows compared.
     pub compared: usize,
     /// Rows encoded.
@@ -136,11 +127,11 @@ pub struct Stats {
     pub bytes: usize,
 }
 /// Borrowed presentation. Unchanged rows remain available for terminal recovery.
-pub struct Output<'a> {
+pub struct SurfaceOutput<'a> {
     /// Complete styled image.
     pub rows: &'a [String],
     /// Work for this draw.
-    pub stats: Stats,
+    pub stats: SurfaceStats,
 }
 /// Double-buffered application surface. Retains two cell grids and the latest encoded image.
 pub struct Surface {
@@ -151,7 +142,7 @@ pub struct Surface {
 }
 impl Default for Surface {
     fn default() -> Self {
-        Self::new(CELLS)
+        Self::new(MAX_SURFACE_CELLS)
     }
 }
 impl Surface {
@@ -170,7 +161,7 @@ impl Surface {
         size: (usize, usize),
         design: Design,
         paint: impl FnOnce(&mut Canvas),
-    ) -> Result<Output<'_>, SurfaceError> {
+    ) -> Result<SurfaceOutput<'_>, SurfaceError> {
         if self.current.as_ref().is_none_or(|c| c.size() != size) {
             let a = Canvas::within(size.0, size.1, design.clone(), self.budget)?;
             let b = Canvas::within(size.0, size.1, design.clone(), self.budget)?;
@@ -190,7 +181,7 @@ impl Surface {
         &mut self,
         range: std::ops::Range<usize>,
         paint: impl FnOnce(&mut Canvas),
-    ) -> Result<Output<'_>, SurfaceError> {
+    ) -> Result<SurfaceOutput<'_>, SurfaceError> {
         let c = self.current.as_mut().ok_or(SurfaceError::NotDrawn)?;
         if range.start >= range.end || range.end > c.size().1 {
             return Err(SurfaceError::Range);
@@ -201,15 +192,15 @@ impl Surface {
         );
         self.finish(range)
     }
-    fn finish(&mut self, range: std::ops::Range<usize>) -> Result<Output<'_>, SurfaceError> {
+    fn finish(&mut self, range: std::ops::Range<usize>) -> Result<SurfaceOutput<'_>, SurfaceError> {
         let c = self.current.as_ref().ok_or(SurfaceError::NotDrawn)?;
         let prev = self.previous.as_mut().ok_or(SurfaceError::NotDrawn)?;
         let (w, h) = c.size();
         let first = self.rows.len() != h;
         self.rows.resize_with(h, String::new);
-        let mut stats = Stats {
+        let mut stats = SurfaceStats {
             compared: range.len(),
-            ..Stats::default()
+            ..SurfaceStats::default()
         };
         for y in range {
             let row = y * w..(y + 1) * w;
@@ -223,7 +214,7 @@ impl Surface {
                 stats.bytes += self.rows[y].len();
             }
         }
-        Ok(Output {
+        Ok(SurfaceOutput {
             rows: &self.rows,
             stats,
         })

@@ -101,6 +101,17 @@ pub enum RegistryError {
     UnknownAction,
 }
 
+impl std::fmt::Display for RegistryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::DuplicateAction => "action is already registered",
+            Self::DuplicateShortcut => "shortcut is already assigned",
+            Self::UnknownAction => "action is not registered",
+        })
+    }
+}
+impl std::error::Error for RegistryError {}
+
 /// One registry per interaction scope. Modal scopes use separate registries.
 pub struct Registry<A> {
     entries: Vec<Command<A>>,
@@ -116,7 +127,7 @@ impl<A> Default for Registry<A> {
 }
 impl<A: Copy + Eq> Registry<A> {
     /// Validate all bindings before exposing a registry.
-    pub fn new(entries: Vec<Command<A>>) -> Result<Self, RegistryError> {
+    pub fn try_new(entries: Vec<Command<A>>) -> Result<Self, RegistryError> {
         let mut result = Self {
             entries: Vec::new(),
             shortcuts: BTreeMap::new(),
@@ -212,10 +223,10 @@ mod tests {
     #[test]
     fn rebinding_conflicts_and_disabled_intents_are_safe() {
         assert!(matches!(
-            Registry::new(vec![entry(1, "a"), entry(2, "a")]),
+            Registry::try_new(vec![entry(1, "a"), entry(2, "a")]),
             Err(RegistryError::DuplicateShortcut)
         ));
-        let mut r = Registry::new(vec![entry(1, "a"), entry(2, "b")]).unwrap();
+        let mut r = Registry::try_new(vec![entry(1, "a"), entry(2, "b")]).unwrap();
         assert_eq!(
             r.bind(1, Some(key("b"))),
             Err(RegistryError::DuplicateShortcut)

@@ -1,5 +1,5 @@
 //! Terminal adapter for shared, renderer-neutral command metadata.
-use crate::{Canvas, Query, Rect, Role, State, Viewport};
+use crate::{Canvas, FilterError, Query, Rect, Role, State, Viewport};
 
 /// A command menu derived from the renderer-neutral registry. The menu borrows
 /// the current registry, ranks visible labels and never returns disabled intents.
@@ -10,11 +10,11 @@ pub struct CommandMenu<'a, A> {
 }
 impl<'a, A: Copy + Eq> CommandMenu<'a, A> {
     /// Filter commands by label. Disabled entries remain visible.
-    pub fn new(
+    pub fn try_new(
         registry: &'a crate::command::Registry<A>,
         filter: &str,
-    ) -> Result<Self, &'static str> {
-        let query = Query::parse(filter)?;
+    ) -> Result<Self, FilterError> {
+        let query = Query::parse(filter).map_err(FilterError::Invalid)?;
         let mut ranked: Vec<_> = registry
             .entries()
             .iter()

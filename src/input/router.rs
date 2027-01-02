@@ -1,31 +1,6 @@
 //! Spatial navigation and pointer capture using the same cells that were painted.
 use crate::{Position, Rect};
 
-/// Row-major, equal-weight cells with shared gaps. Remainders go to the last tracks.
-/// Empty tracks are omitted. Invalid or oversized track counts return an empty grid.
-pub fn grid(area: Rect, cols: u16, rows: u16, gap: u16) -> Vec<Rect> {
-    if cols == 0 || rows == 0 || u32::from(cols) * u32::from(rows) > 65536 {
-        return vec![];
-    }
-    let axis = |origin: u16, total: u16, n: u16, i: u16| {
-        let gap = gap.min(total / n);
-        let free = total - gap * (n - 1);
-        let at = |k: u16| (u32::from(free) * u32::from(k) / u32::from(n)) as u16;
-        (origin.saturating_add(at(i) + gap * i), at(i + 1) - at(i))
-    };
-    let mut result = Vec::new();
-    for row in 0..rows {
-        let (y, h) = axis(area.y, area.height, rows, row);
-        for col in 0..cols {
-            let (x, w) = axis(area.x, area.width, cols, col);
-            if w > 0 && h > 0 {
-                result.push(Rect::new(x, y, w, h));
-            }
-        }
-    }
-    result
-}
-
 /// A visible, enabled control. Later entries paint on top.
 #[derive(Clone, Copy, Debug)]
 pub struct Target<K> {
@@ -46,7 +21,7 @@ impl<K> Target<K> {
         }
     }
     /// Supply the parent in this scope.
-    pub fn inside(mut self, parent: K) -> Self {
+    pub fn with_parent(mut self, parent: K) -> Self {
         self.parent = Some(parent);
         self
     }
@@ -65,7 +40,7 @@ pub enum Arrow {
 }
 /// Single primary pointer. Wheel uses the hovered control without changing focus.
 #[derive(Clone, Copy)]
-pub enum PointEvent {
+pub enum PointerEvent {
     /// Acquire focus and begin capture.
     Down,
     /// Continue even outside the original bounds.
@@ -112,7 +87,7 @@ impl<K: Copy + Eq> Router<K> {
         self.capture = self.capture.filter(|k| items.iter().any(|t| t.id == *k));
     }
     /// Enter a modal, cancelling any drag.
-    pub fn open(&mut self, targets: impl IntoIterator<Item = Target<K>>) {
+    pub fn push(&mut self, targets: impl IntoIterator<Item = Target<K>>) {
         self.capture = None;
         self.stack.push(std::mem::replace(
             &mut self.active,
@@ -124,7 +99,7 @@ impl<K: Copy + Eq> Router<K> {
         self.layout(targets);
     }
     /// Restore the previous focus if a modal was active.
-    pub fn close(&mut self) -> bool {
+    pub fn pop(&mut self) -> bool {
         let Some(previous) = self.stack.pop() else {
             return false;
         };
@@ -206,10 +181,10 @@ impl<K: Copy + Eq> Router<K> {
         self.capture = None;
     }
     /// Resolve pointer routing. Stray drags and releases have no target.
-    pub fn pointer(&mut self, event: PointEvent, p: Position) -> Option<K> {
+    pub fn pointer(&mut self, event: PointerEvent, p: Position) -> Option<K> {
         match event {
-            PointEvent::Up => return self.capture.take(),
-            PointEvent::Drag => return self.capture,
+            PointerEvent::Up => return self.capture.take(),
+            PointerEvent::Drag => return self.capture,
             _ => {}
         }
         let hit = self
@@ -219,70 +194,12 @@ impl<K: Copy + Eq> Router<K> {
             .rev()
             .find(|t| t.bounds.contains(p))
             .map(|t| t.id);
-        if matches!(event, PointEvent::Down) {
+        if matches!(event, PointerEvent::Down) {
             self.capture = hit;
             if hit.is_some() {
                 self.active.focus = hit
             }
         }
         hit
-    }
-}
-
-/// Result of one shortcut stroke. Never feed paste payloads to this matcher.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Stroke<'a, T> {
-    /// No binding consumed this key.
-    Unbound,
-    /// Prefix recognized. Wait for another key or cancel on timeout.
-    Prefix,
-    /// A complete command to review or dispatch in the host.
-    Command(&'a T),
-}
-/// A small prefix-free chord table, scoped to the active input mode.
-pub struct Chords<K, T> {
-    items: Vec<(Vec<K>, T)>,
-    pending: Vec<K>,
-}
-impl<K, T> Default for Chords<K, T> {
-    fn default() -> Self {
-        Self {
-            items: vec![],
-            pending: vec![],
-        }
-    }
-}
-impl<K: Eq, T> Chords<K, T> {
-    /// Reject ambiguous prefixes in both directions and empty bindings.
-    pub fn bind(&mut self, keys: Vec<K>, command: T) -> Result<(), &'static str> {
-        if keys.is_empty()
-            || self
-                .items
-                .iter()
-                .any(|(k, _)| k.starts_with(&keys) || keys.starts_with(k))
-        {
-            return Err("empty or ambiguous chord");
-        }
-        self.items.push((keys, command));
-        Ok(())
-    }
-    /// Abandon a pending prefix after focus loss or a host deadline.
-    pub fn cancel(&mut self) {
-        self.pending.clear()
-    }
-    /// Consume a stroke. A mismatch resets the prefix and leaves the last key unbound.
-    pub fn press(&mut self, key: K) -> Stroke<'_, T> {
-        self.pending.push(key);
-        for (keys, command) in &self.items {
-            if keys == &self.pending {
-                self.pending.clear();
-                return Stroke::Command(command);
-            }
-            if keys.starts_with(&self.pending) {
-                return Stroke::Prefix;
-            }
-        }
-        self.pending.clear();
-        Stroke::Unbound
     }
 }

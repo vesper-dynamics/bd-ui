@@ -3,11 +3,11 @@ use crate::{Canvas, Rect, Role};
 use std::collections::VecDeque;
 
 /// Rolling sample window. The host chooses units and cadence.
-pub struct History {
+pub struct Samples {
     samples: VecDeque<Option<u64>>,
     limit: usize,
 }
-impl History {
+impl Samples {
     /// Retain at most this many samples. Zero disables collection.
     pub fn new(limit: usize) -> Self {
         Self {
@@ -61,7 +61,7 @@ pub enum Plot {
 /// One trace. Later traces own the color of shared cells.
 pub struct Series<'a> {
     /// Samples in chronological order.
-    pub values: &'a History,
+    pub values: &'a Samples,
     /// Stroke or fill style.
     pub role: Role,
     /// How to join adjacent samples.

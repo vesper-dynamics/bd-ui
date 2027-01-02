@@ -32,7 +32,7 @@ impl<'a> Column<'a> {
     }
 }
 /// Persistent preferences independent of data order.
-pub struct Grid<K> {
+pub struct DataGrid<K> {
     /// First visible column.
     pub first: usize,
     /// Ordered (column, descending) sort keys. The data source applies comparison.
@@ -42,7 +42,7 @@ pub struct Grid<K> {
     widths: Vec<(usize, u16)>,
     headers: Vec<(usize, Rect)>,
 }
-impl<K> Default for Grid<K> {
+impl<K> Default for DataGrid<K> {
     fn default() -> Self {
         Self {
             first: 0,
@@ -53,7 +53,7 @@ impl<K> Default for Grid<K> {
         }
     }
 }
-impl<K: Ord> Grid<K> {
+impl<K: Ord> DataGrid<K> {
     /// Toggle a selection by stable key.
     pub fn toggle(&mut self, key: K) {
         if !self.marked.remove(&key) {

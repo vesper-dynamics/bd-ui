@@ -1,6 +1,6 @@
 //! Persistent split geometry. Keep one tree across redraws and resolve it for the
 //! current screen. Collapsing or maximizing never changes the underlying ratios.
-use crate::{Direction, Position, Rect, Split, interaction::Target};
+use crate::{Direction, Position, Rect, Split, Target};
 
 /// A pane or a divider with its two children. Use unique IDs for both kinds.
 pub enum Panes<K> {
@@ -19,7 +19,7 @@ pub enum Panes<K> {
     },
 }
 /// Resolved geometry of visible panes and dividers.
-pub struct Plan<K> {
+pub struct PanePlan<K> {
     /// Focusable panes in traversal order.
     pub panes: Vec<Target<K>>,
     /// Dividers with the parent rectangle used during dragging.
@@ -27,7 +27,7 @@ pub struct Plan<K> {
 }
 impl<K: Eq + Copy> Panes<K> {
     /// Pair subtrees under a divider.
-    pub fn split(self, id: K, split: Split, other: Self) -> Self {
+    pub fn with_split(self, id: K, split: Split, other: Self) -> Self {
         Self::Branch {
             id,
             split,
@@ -44,15 +44,15 @@ impl<K: Eq + Copy> Panes<K> {
         }
     }
     /// Lay out the visible leaves. A zoomed leaf overrides collapsed state.
-    pub fn resolve(&self, a: Rect, hidden: &[K], zoom: Option<K>) -> Plan<K> {
-        let mut plan = Plan {
+    pub fn resolve(&self, a: Rect, hidden: &[K], zoom: Option<K>) -> PanePlan<K> {
+        let mut plan = PanePlan {
             panes: vec![],
             handles: vec![],
         };
         self.visit(a, hidden, zoom, &mut plan);
         plan
     }
-    fn visit(&self, a: Rect, hidden: &[K], zoom: Option<K>, plan: &mut Plan<K>) {
+    fn visit(&self, a: Rect, hidden: &[K], zoom: Option<K>, plan: &mut PanePlan<K>) {
         if a.is_empty() {
             return;
         }
@@ -81,7 +81,7 @@ impl<K: Eq + Copy> Panes<K> {
         }
     }
     /// Adjust a captured handle relative to its resolved parent, even outside the pane.
-    pub fn drag(&mut self, key: K, plan: &Plan<K>, pos: Position) -> bool {
+    pub fn drag(&mut self, key: K, plan: &PanePlan<K>, pos: Position) -> bool {
         let Self::Branch {
             id,
             split,

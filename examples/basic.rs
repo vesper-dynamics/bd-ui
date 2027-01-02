@@ -1,12 +1,12 @@
 //! Minimal standalone use of bd-ui.
-use bd_ui::{Item, List};
+use bd_ui::{List, ListItem};
 
 fn main() {
     let mut choices = List::new(
         "Views",
         vec![
-            Item::new("Processes", "", "Inspect memory", 1),
-            Item::new("Packages", "", "Inspect versions", 2),
+            ListItem::new("Processes", "", "Inspect memory", 1),
+            ListItem::new("Packages", "", "Inspect versions", 2),
         ],
     );
     choices.insert("pkg");

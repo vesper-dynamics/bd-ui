@@ -1,8 +1,9 @@
 //! A bounded cell surface for independent application views.
 use crate::{
-    Panel, Role, plain,
-    render::{clip, tail},
-    theme::style,
+    Panel, Role,
+    appearance::cell_style::style,
+    plain,
+    render::panel::{clip, tail},
 };
 use bd_search::Query;
 use ratatui_core::{buffer::Buffer, layout::Rect};

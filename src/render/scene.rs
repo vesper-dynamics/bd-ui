@@ -1,5 +1,5 @@
 //! Retained modal stack. Dispatch each physical event once to the active state.
-use crate::{Canvas, Panel, Position, Rect, surface::CELLS};
+use crate::{Canvas, Panel, Position, Rect, render::MAX_SURFACE_CELLS};
 
 /// Why a layer was refused. The scene is unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,7 +49,7 @@ impl<T> Layer<T> {
         }
     }
     /// Show a cursor relative to this image.
-    pub fn caret(mut self, p: Position) -> Self {
+    pub fn with_cursor(mut self, p: Position) -> Self {
         self.cursor = Some(p);
         self
     }
@@ -65,7 +65,7 @@ pub struct Scene<T> {
 }
 impl<T> Scene<T> {
     /// Allocate a scene with an aggregate limit of four surface budgets.
-    pub fn new(base: Layer<T>) -> Result<Self, SceneError> {
+    pub fn try_new(base: Layer<T>) -> Result<Self, SceneError> {
         let scene = Self {
             base,
             stack: vec![],
@@ -76,7 +76,8 @@ impl<T> Scene<T> {
     fn check(&self, l: &Layer<T>, skip: Option<usize>) -> Result<(), SceneError> {
         let b = &l.panel.buffer;
         let n = usize::from(b.area.width) * usize::from(b.area.height);
-        if n == 0 || n > CELLS || n != b.content.len() || b.area.x != 0 || b.area.y != 0 {
+        if n == 0 || n > MAX_SURFACE_CELLS || n != b.content.len() || b.area.x != 0 || b.area.y != 0
+        {
             return Err(SceneError::Layer);
         }
         if let Some(index) = skip {
@@ -86,7 +87,7 @@ impl<T> Scene<T> {
                 .filter(|(i, _)| *i != index)
                 .map(|(_, v)| v.panel.buffer.content.len())
                 .sum::<usize>();
-            if total + n > 4 * CELLS {
+            if total + n > 4 * MAX_SURFACE_CELLS {
                 return Err(SceneError::Budget);
             }
         }

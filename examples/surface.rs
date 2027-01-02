@@ -1,5 +1,5 @@
 //! Draw a changing value and encode only the affected rows. No terminal needed.
-use bd_ui::{prelude::*, surface::SurfaceError};
+use bd_ui::{SurfaceError, prelude::*};
 
 fn main() -> Result<(), SurfaceError> {
     let mut surface = Surface::default();

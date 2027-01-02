@@ -1,82 +1,45 @@
-//! Renderer-neutral interaction models and optional terminal widgets. Only the host can enter a screen,
-//! consume physical keys, apply a choice or write rendered rows to a terminal.
+//! Headless terminal interface kit for Baby Dragon.
+//!
+//! Two areas need no renderer and build without the default `terminal` feature:
+//! - [`command`]: typed commands, availability and shortcuts.
+//! - [`model`]: selection, focus, trees, virtual rows, streams and drafts.
+//!
+//! The terminal areas draw cells in memory:
+//! - `render`: canvases, panels, incremental surfaces, scenes, snapshots and rasters.
+//! - `layout`: geometry, frames, splits, panes and viewports.
+//! - `input`: focus routing, pointer capture and key sequences.
+//! - `components`: lists, tables, fields, menus, text views, charts and activity cues.
+//! - `tasks`: deadlines and newest-result slots.
+//! - `appearance`: semantic styling inherited from `bd-theme`.
+//! - `ui`: Ratatui modules for custom drawing.
+//!
+//! Every item is available from its area and directly from the crate root. Only the host can
+//! enter a screen, consume physical keys, apply a choice or write rendered rows to a terminal.
 #![deny(missing_docs)]
 
 pub mod command;
-mod controls;
 pub mod model;
 
-pub use controls::{Bindings, Choice, Focus, Tree};
-
-// The cell renderer. Everything below needs the default `terminal` feature.
-#[cfg(feature = "terminal")]
-mod canvas;
-#[cfg(feature = "terminal")]
-pub mod chart;
-#[cfg(feature = "terminal")]
-mod command_menu;
-#[cfg(feature = "terminal")]
-mod components;
-#[cfg(feature = "terminal")]
-pub mod data;
-#[cfg(feature = "terminal")]
-pub mod document;
-#[cfg(feature = "terminal")]
-mod encode;
-#[cfg(feature = "terminal")]
-mod field;
-#[cfg(feature = "terminal")]
-pub mod history;
-#[cfg(feature = "terminal")]
-pub mod interaction;
-#[cfg(feature = "terminal")]
-mod layout;
-#[cfg(feature = "terminal")]
-mod list;
-#[cfg(feature = "terminal")]
-pub mod panes;
-#[cfg(feature = "raster")]
-pub mod raster;
-#[cfg(feature = "terminal")]
-mod render;
-#[cfg(feature = "terminal")]
-pub mod request;
-#[cfg(feature = "terminal")]
-pub mod scene;
-#[cfg(feature = "terminal")]
-pub mod schedule;
-#[cfg(feature = "terminal")]
-pub mod snapshot;
-#[cfg(feature = "terminal")]
-pub mod surface;
-#[cfg(feature = "terminal")]
-mod table;
-#[cfg(feature = "terminal")]
-mod theme;
-#[cfg(feature = "terminal")]
-pub mod toolkit;
-#[cfg(feature = "terminal")]
-pub mod views;
+pub use command::*;
+pub use model::*;
 
 #[cfg(feature = "terminal")]
-pub use {
-    bd_search::{Find, Progress, Query, Scan},
-    bd_theme::{
-        Border, Depth, Design, Ink, Role, State, Theme, no_color,
-        settings::{resolve_user_theme, resolve_user_theme_from},
-    },
-    canvas::Canvas,
-    field::{Field, Kind},
-    layout::{Frame, Split, Viewport, center},
-    list::{Item, List},
-    ratatui_core::{
-        layout::{Constraint, Direction, Flex, Layout, Margin, Position, Rect},
-        style, symbols, text, widgets as traits,
-    },
-    ratatui_widgets::{self as widgets, borders::Borders},
-    render::{ListOptions, Panel, render},
-    table::{Row, Table},
-};
+pub mod appearance;
+#[cfg(feature = "terminal")]
+pub mod components;
+#[cfg(feature = "terminal")]
+pub mod input;
+#[cfg(feature = "terminal")]
+pub mod layout;
+#[cfg(feature = "terminal")]
+pub mod render;
+#[cfg(feature = "terminal")]
+pub mod tasks;
+#[cfg(feature = "terminal")]
+pub mod ui;
+
+#[cfg(feature = "terminal")]
+pub use {appearance::*, components::*, input::*, layout::*, render::*, tasks::*, ui::*};
 
 /// All user-supplied strings are sanitized before measurement and rendering.
 #[cfg(feature = "terminal")]
@@ -89,11 +52,9 @@ fn plain(text: &str) -> String {
 /// Common types for an application or headless preview.
 #[cfg(feature = "terminal")]
 pub mod prelude {
-    pub use crate::interaction::{Arrow, PointEvent, Router, Target, grid};
-    pub use crate::schedule::Schedule;
-    pub use crate::surface::Surface;
     pub use crate::{
-        Canvas, Constraint, Design, Direction, Field, Frame, Kind, Layout, Panel, Position, Rect,
-        Role, Row, Split, State, Table, Theme, Viewport,
+        Arrow, Canvas, Constraint, Design, Direction, Field, FieldKind, Frame, Layout, Panel,
+        PointerEvent, Position, Rect, Role, Router, Row, Schedule, Split, State, Surface, Table,
+        Target, Theme, Viewport, grid,
     };
 }

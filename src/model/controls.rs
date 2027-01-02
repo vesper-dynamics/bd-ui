@@ -1,5 +1,5 @@
 //! Typed interaction state. The host dispatches events and authorizes actions.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 /// A stack of focus rings. Each modal traps traversal until dismissed.
 pub struct Focus<T> {
@@ -55,9 +55,6 @@ impl<T: Eq> Focus<T> {
         }
     }
 }
-
-/// Host-defined shortcuts mapping typed keys to messages, with no execution path.
-pub type Bindings<K, A> = BTreeMap<K, A>;
 
 /// A single-selection control shared by tabs, menus, radio groups and dropdowns.
 pub struct Choice<T> {

@@ -1,4 +1,5 @@
 //! Keyed, refreshable search results. No terminal or sampling policy.
+use crate::FilterError;
 use bd_search::Query;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -23,7 +24,7 @@ pub struct Table<T> {
     order: Vec<usize>,
     cursor: usize,
     query: String,
-    filter: Result<Query, &'static str>,
+    filter: Result<Query, FilterError>,
 }
 
 impl<T: Row> Table<T> {
@@ -34,7 +35,7 @@ impl<T: Row> Table<T> {
             rows,
             cursor: 0,
             query: String::new(),
-            filter: Query::parse(""),
+            filter: Query::parse("").map_err(FilterError::Invalid),
         }
     }
 
@@ -89,10 +90,10 @@ impl<T: Row> Table<T> {
     /// Invalid expressions and rejected pastes cannot silently broaden results.
     pub fn set_query(&mut self, text: &str) {
         self.filter = if text.len() > 1024 || crate::plain(text) != text {
-            Err("enter a single line of at most 1024 bytes")
+            Err(FilterError::Rejected)
         } else {
             self.query = text.to_owned();
-            Query::parse(text)
+            Query::parse(text).map_err(FilterError::Invalid)
         };
         self.rank(None);
     }
@@ -114,7 +115,7 @@ impl<T: Row> Table<T> {
             .next_back()
             .map_or(0, |(i, _)| i);
         self.query.truncate(end);
-        self.filter = Query::parse(&self.query);
+        self.filter = Query::parse(&self.query).map_err(FilterError::Invalid);
         self.rank(None);
     }
 
@@ -123,8 +124,8 @@ impl<T: Row> Table<T> {
         &self.query
     }
 
-    /// Compiled query for rendering highlights, or a displayable error.
-    pub fn filter(&self) -> Result<&Query, &'static str> {
+    /// Compiled query for rendering highlights, or why the expression is unusable.
+    pub fn filter(&self) -> Result<&Query, FilterError> {
         self.filter.as_ref().map_err(|e| *e)
     }
 

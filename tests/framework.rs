@@ -1,6 +1,6 @@
 #![cfg(feature = "terminal")]
 //! Exercise the application contracts without a device or clock.
-use bd_ui::{interaction::*, schedule::*, surface::*, *};
+use bd_ui::*;
 
 #[test]
 fn layout_focus_and_capture_share_bounds() {
@@ -13,19 +13,25 @@ fn layout_focus_and_capture_share_bounds() {
     router.navigate(Arrow::Down);
     assert_eq!(router.focus(), Some(3));
     assert_eq!(
-        router.pointer(PointEvent::Down, Position::new(3, 5)),
+        router.pointer(PointerEvent::Down, Position::new(3, 5)),
         Some(0)
     );
     assert_eq!(
-        router.pointer(PointEvent::Drag, Position::new(17, 8)),
+        router.pointer(PointerEvent::Drag, Position::new(17, 8)),
         Some(0)
     );
-    router.open([Target::new(5, cells[1])]);
-    assert_eq!(router.pointer(PointEvent::Down, Position::new(3, 5)), None);
+    router.push([Target::new(5, cells[1])]);
+    assert_eq!(
+        router.pointer(PointerEvent::Down, Position::new(3, 5)),
+        None
+    );
     assert_eq!(router.focus(), Some(5));
-    router.close();
+    router.pop();
     assert_eq!(router.focus(), Some(0));
-    assert_eq!(router.pointer(PointEvent::Drag, Position::new(17, 8)), None);
+    assert_eq!(
+        router.pointer(PointerEvent::Drag, Position::new(17, 8)),
+        None
+    );
     router.layout([Target::new(1, cells[1])]);
     assert_eq!(router.focus(), Some(1));
 }
@@ -66,7 +72,6 @@ fn independent_deadlines_coalesce_and_never_drift() {
 
 #[test]
 fn grapheme_hit_testing_is_lazy_and_wraps_tabs() {
-    use bd_ui::document::*;
     struct Million;
     impl Lines for Million {
         fn lines(&self) -> usize {
@@ -109,14 +114,13 @@ fn repaint_touches_only_the_damaged_rows() {
 
 #[test]
 fn peaks_gaps_column_geometry_and_disabled_commands() {
-    use bd_ui::{chart::*, command::*, data::*, toolkit::CommandMenu};
-    let mut history = History::new(4);
+    let mut history = Samples::new(4);
     for value in [Some(2), Some(u64::MAX), Some(0), None, Some(1)] {
         history.push(value)
     }
     assert_eq!(history.envelope(2), vec![Some((0, u64::MAX)), None]);
     let mut c = Canvas::new(32, 8, Theme::Vesper);
-    let mut g = Grid::<usize>::default();
+    let mut g = DataGrid::<usize>::default();
     g.order(1, false);
     g.order(0, true);
     let mut visits = 0;
@@ -132,7 +136,7 @@ fn peaks_gaps_column_geometry_and_disabled_commands() {
     );
     assert_eq!(visits, 6);
     assert_eq!(g.headers()[1].1.right(), 29);
-    let registry = Registry::new(vec![Command {
+    let registry = Registry::try_new(vec![Command {
         action: 42,
         label: "No",
         description: "",
@@ -141,18 +145,21 @@ fn peaks_gaps_column_geometry_and_disabled_commands() {
     }])
     .unwrap();
     assert!(
-        CommandMenu::new(&registry, "")
+        CommandMenu::try_new(&registry, "")
             .unwrap()
             .selected()
             .is_none()
     );
-    assert!(CommandMenu::new(&registry, "re:[").is_err());
+    assert!(matches!(
+        CommandMenu::try_new(&registry, "re:["),
+        Err(FilterError::Invalid(_))
+    ));
 }
 #[test]
 fn bubble_stops_at_modal() {
     let mut r = Router::default();
     let a = Rect::new(0, 0, 20, 2);
-    let targets = [Target::new(1, a), Target::new(2, a).inside(1)];
+    let targets = [Target::new(1, a), Target::new(2, a).with_parent(1)];
     r.layout(targets);
     r.select(2);
     let mut visited = vec![];
@@ -161,13 +168,13 @@ fn bubble_stops_at_modal() {
         false
     }));
     assert_eq!(visited, [2, 1]);
-    r.open(targets);
+    r.push(targets);
     assert!(r.dispatch(|_| false));
 }
 
 #[test]
 fn nested_panes_restore_ratios_and_use_local_drag_coordinates() {
-    use bd_ui::panes::Panes::Leaf;
+    use bd_ui::Panes::Leaf;
     let horizontal = Split {
         direction: Direction::Horizontal,
         minimum: 2,
@@ -177,7 +184,7 @@ fn nested_panes_restore_ratios_and_use_local_drag_coordinates() {
         direction: Direction::Vertical,
         ..horizontal
     };
-    let mut tree = Leaf(1).split(4, horizontal, Leaf(2).split(5, vertical, Leaf(3)));
+    let mut tree = Leaf(1).with_split(4, horizontal, Leaf(2).with_split(5, vertical, Leaf(3)));
     let a = Rect::new(10, 10, 81, 31);
     let plan = tree.resolve(a, &[], None);
     assert_eq!(plan.panes[2].bounds, Rect::new(51, 26, 40, 15));
@@ -189,7 +196,6 @@ fn nested_panes_restore_ratios_and_use_local_drag_coordinates() {
 
 #[test]
 fn bounded_log_and_virtual_diff_share_a_surface() {
-    use bd_ui::views::*;
     let mut log = Log::new(4, 10);
     for s in ["a", "b", "c", "d"] {
         assert!(log.push(s, Role::Info))
@@ -214,7 +220,7 @@ fn bounded_log_and_virtual_diff_share_a_surface() {
 
 #[test]
 fn late_results_and_ambiguous_chords_are_rejected() {
-    let mut slot = bd_ui::request::Latest::default();
+    let mut slot = bd_ui::Latest::default();
     let old = slot.begin();
     let new = slot.begin();
     assert!(old.is_cancelled());
@@ -222,13 +228,14 @@ fn late_results_and_ambiguous_chords_are_rejected() {
     assert!(slot.deliver(&new, "fresh"));
     assert!(!slot.deliver(&new, "duplicate"));
     assert_eq!(slot.take(), Some("fresh"));
-    let mut keys = Chords::default();
+    let mut keys = KeySequences::default();
     keys.bind(vec!['g', 'g'], 42).unwrap();
-    assert!(keys.bind(vec!['g'], 1).is_err());
-    assert_eq!(keys.press('g'), Stroke::Prefix);
+    assert_eq!(keys.bind(vec!['g'], 1), Err(SequenceError::Ambiguous));
+    assert_eq!(keys.bind(vec![], 1), Err(SequenceError::Empty));
+    assert_eq!(keys.press('g'), SequenceMatch::Prefix);
     keys.cancel();
-    assert_eq!(keys.press('g'), Stroke::Prefix);
-    assert_eq!(keys.press('g'), Stroke::Command(&42));
+    assert_eq!(keys.press('g'), SequenceMatch::Prefix);
+    assert_eq!(keys.press('g'), SequenceMatch::Command(&42));
 }
 
 #[test]
@@ -263,7 +270,6 @@ fn damage_matches_full_render_with_wide_text_and_resizing() {
 
 #[test]
 fn folded_rows_keep_source_positions_and_transparent_layers_clip_wide_text() {
-    use bd_ui::document::{Folded, Lines};
     struct Source;
     impl Lines for Source {
         fn lines(&self) -> usize {
@@ -273,11 +279,18 @@ fn folded_rows_keep_source_positions_and_transparent_layers_clip_wide_text() {
             Some((i * 2, "a"))
         }
     }
-    let f = Folded::new(&Source, [1..5, 5..7, 15..31]).unwrap();
+    let f = Folded::try_new(&Source, [1..5, 5..7, 15..31]).unwrap();
     assert_eq!(f.lines(), 78);
     assert_eq!(f.number(1), 8);
     assert_eq!(f.line(9), Some((62, "a")));
-    assert!(Folded::new(&Source, [1..8, 7..9]).is_err());
+    assert_eq!(
+        Folded::try_new(&Source, [1..8, 7..9]).err(),
+        Some(FoldError::Order)
+    );
+    assert_eq!(
+        Folded::try_new(&Source, std::iter::once(99..101)).err(),
+        Some(FoldError::Bounds)
+    );
     let mut base = Canvas::new(6, 1, Theme::Vesper);
     base.label(base.area(), "猫abcd", Role::Body);
     let mut top = Canvas::new(4, 1, Theme::Vesper);
@@ -288,13 +301,12 @@ fn folded_rows_keep_source_positions_and_transparent_layers_clip_wide_text() {
 
 #[test]
 fn nested_retained_focus_and_damage() {
-    use bd_ui::scene::*;
     let layer = |id, x, s: &str| {
         let mut c = Canvas::new(2, 1, Theme::Mono);
         c.text(0, 0, 2, s, Role::Active);
-        Layer::new(id, c.finish(), Position::new(x, 0)).caret(Position::new(0, 0))
+        Layer::new(id, c.finish(), Position::new(x, 0)).with_cursor(Position::new(0, 0))
     };
-    let mut scene = Scene::new(layer(0, 0, "猫")).unwrap();
+    let mut scene = Scene::try_new(layer(0, 0, "猫")).unwrap();
     let mut surface = Surface::default();
     let mut paint = |scene: &Scene<i32>| {
         surface
@@ -331,13 +343,12 @@ fn nested_retained_focus_and_damage() {
 
 #[test]
 fn only_top_receives_input_and_latest_base_survives_resize() {
-    use bd_ui::scene::*;
     let layer = |s: &str, x| {
         let mut c = Canvas::new(4, 1, Theme::Mono);
         c.text(0, 0, 4, s, Role::Active);
         Layer::new(String::new(), c.finish(), Position::new(x, 0))
     };
-    let mut scene = Scene::new(layer("old", 0)).unwrap();
+    let mut scene = Scene::try_new(layer("old", 0)).unwrap();
     let mut surface = Surface::default();
     for _ in 0..40 {
         let mut panel = layer(" 界", 1);

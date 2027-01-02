@@ -121,7 +121,7 @@ impl<T: Clone + PartialEq> Draft<T> {
         self.working = value;
     }
     /// Whether the draft differs from its source.
-    pub fn dirty(&self) -> bool {
+    pub fn is_dirty(&self) -> bool {
         self.working != self.original
     }
     /// Cancel all pending changes.
@@ -131,7 +131,7 @@ impl<T: Clone + PartialEq> Draft<T> {
     /// Return the pending value only if the source still matches the baseline.
     /// The host validates and persists it, then starts a new draft from the confirmed result.
     pub fn proposed(&self, current: &T) -> Option<&T> {
-        (current == &self.original && self.dirty()).then_some(&self.working)
+        (current == &self.original && self.is_dirty()).then_some(&self.working)
     }
 }
 
@@ -164,7 +164,7 @@ mod tests {
         assert_eq!(draft.proposed(&true), None);
         assert_eq!(draft.proposed(&false), Some(&true));
         draft.cancel();
-        assert!(!draft.dirty());
+        assert!(!draft.is_dirty());
     }
 }
 

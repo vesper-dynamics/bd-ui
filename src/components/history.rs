@@ -1,7 +1,7 @@
 //! Bottom-up history picker. The editor owns ranking, navigation and recall.
 //! This view only receives the currently visible subset of the snapshot.
-use crate::theme::RenderTheme;
-use crate::{Panel, Theme, plain, render::tail, theme::Palette};
+use crate::appearance::cell_style::{Palette, RenderTheme};
+use crate::{Panel, Theme, plain, render::panel::tail};
 use ratatui_core::{buffer::Buffer, layout::Rect, widgets::Widget};
 use ratatui_widgets::{block::Block, borders::BorderType};
 use std::ops::Range;
@@ -9,7 +9,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 /// A command, completion metadata and matches in original UTF-8 coordinates.
-pub struct Row<'a> {
+pub struct HistoryRow<'a> {
     /// Full command, including any tabs and line breaks.
     pub command: &'a str,
     /// Directory at execution time.
@@ -26,114 +26,129 @@ pub struct Row<'a> {
     pub highlights: &'a [Range<usize>],
 }
 
-/// Size the picker once per snapshot so the input stays put as matches disappear.
-pub fn capacity((width, height): (u16, u16), entries: usize) -> usize {
-    if width < 5 {
-        return 0;
-    }
-    usize::from((height / 3).clamp(2, 10).min(height.saturating_sub(4))).min(entries.max(2))
+/// The visible part of a ranked history snapshot.
+#[derive(Clone, Copy)]
+pub struct HistoryPicker<'a> {
+    /// Current filter text.
+    pub query: &'a str,
+    /// Filter problem to show in place of an empty result.
+    pub error: Option<&'a str>,
+    /// Number of matches, including those outside `rows`.
+    pub total: usize,
+    /// Row slots reserved by [`HistoryPicker::capacity`].
+    pub slots: usize,
+    /// Visible matches, with the last one next to the filter.
+    pub rows: &'a [HistoryRow<'a>],
 }
+impl HistoryPicker<'_> {
+    /// Size the picker once per snapshot so the input stays put as matches disappear.
+    pub fn capacity((width, height): (u16, u16), entries: usize) -> usize {
+        if width < 5 {
+            return 0;
+        }
+        usize::from((height / 3).clamp(2, 10).min(height.saturating_sub(4))).min(entries.max(2))
+    }
 
-/// Build a history panel above the parked prompt. The last usable cell
-/// after the query belongs to the visible caret, even on narrow terminals.
-pub fn render(
-    size: (u16, u16),
-    theme: Theme,
-    query: &str,
-    error: Option<&str>,
-    total: usize,
-    slots: usize,
-    rows: &[Row<'_>],
-) -> Panel {
-    let w = size.0.saturating_sub(1).min(116);
-    let h = size
-        .1
-        .saturating_sub(1)
-        .max(1)
-        .min(slots.min(10) as u16 + 3)
-        .min(size.1);
-    let area = Rect::new(0, 0, w, h);
-    let mut buf = Buffer::empty(area);
-    if h == 0 || w == 0 {
-        return Panel {
+    /// Build a history panel above the parked prompt. The last usable cell
+    /// after the query belongs to the visible caret, even on narrow terminals.
+    pub fn render(&self, size: (u16, u16), theme: Theme) -> Panel {
+        let Self {
+            query,
+            error,
+            total,
+            slots,
+            rows,
+        } = *self;
+        let w = size.0.saturating_sub(1).min(116);
+        let h = size
+            .1
+            .saturating_sub(1)
+            .max(1)
+            .min(slots.min(10) as u16 + 3)
+            .min(size.1);
+        let area = Rect::new(0, 0, w, h);
+        let mut buf = Buffer::empty(area);
+        if h == 0 || w == 0 {
+            return Panel {
+                left: 0,
+                top: 0,
+                buffer: buf,
+            };
+        }
+        let p = theme.palette();
+        let framed = h >= 4 && w >= 16;
+        let (x, y) = if framed {
+            let title = if w >= 61 {
+                " ◆ History   ↑↓ move   Enter recall   Esc cancel "
+            } else {
+                " ◆ History "
+            };
+            Block::bordered()
+                .border_type(BorderType::Rounded)
+                .style(p.base)
+                .border_style(p.accent)
+                .title(title)
+                .render(area, &mut buf);
+            (2, h - 2)
+        } else {
+            (0, h - 1)
+        };
+        let available = w.saturating_sub(2 * x) as usize;
+        if available > 0 && y > u16::from(framed) {
+            if slots == 0 {
+                buf.set_stringn(x, y - 1, "Resize · Esc closes", available, p.alert);
+            } else if rows.is_empty() {
+                let reason = error.unwrap_or(if query.is_empty() {
+                    "No recalled commands"
+                } else {
+                    "No matches · Ctrl+U clear"
+                });
+                buf.set_stringn(x, y - 1, plain(reason), available, p.alert);
+            } else {
+                for (slot, row) in rows
+                    .iter()
+                    .rev()
+                    .take((y - u16::from(framed)) as usize)
+                    .enumerate()
+                {
+                    paint(&mut buf, y - 1 - slot as u16, x, available, row, &p);
+                }
+            }
+        }
+        let label = if available >= 16 {
+            "Search  "
+        } else if available >= 4 {
+            "› "
+        } else {
+            ""
+        };
+        let counter = if available >= 32 {
+            format!("{total} result{}", if total == 1 { "" } else { "s" })
+        } else {
+            String::new()
+        };
+        let room = available.saturating_sub(label.width() + counter.width() + 2);
+        let text = if room == 0 {
+            String::new()
+        } else {
+            tail(&plain(query), room)
+        };
+        let input = format!("{label}{text}▏");
+        if available > 0 {
+            buf.set_stringn(x, y, &input, available, p.accent);
+            if !counter.is_empty() {
+                buf.set_string(w - x - counter.width() as u16, y, counter, p.muted);
+            }
+        }
+        Panel {
             left: 0,
             top: 0,
             buffer: buf,
-        };
-    }
-    let p = theme.palette();
-    let framed = h >= 4 && w >= 16;
-    let (x, y) = if framed {
-        let title = if w >= 61 {
-            " ◆ History   ↑↓ move   Enter recall   Esc cancel "
-        } else {
-            " ◆ History "
-        };
-        Block::bordered()
-            .border_type(BorderType::Rounded)
-            .style(p.base)
-            .border_style(p.accent)
-            .title(title)
-            .render(area, &mut buf);
-        (2, h - 2)
-    } else {
-        (0, h - 1)
-    };
-    let available = w.saturating_sub(2 * x) as usize;
-    if available > 0 && y > u16::from(framed) {
-        if slots == 0 {
-            buf.set_stringn(x, y - 1, "Resize · Esc closes", available, p.alert);
-        } else if rows.is_empty() {
-            let reason = error.unwrap_or(if query.is_empty() {
-                "No recalled commands"
-            } else {
-                "No matches · Ctrl+U clear"
-            });
-            buf.set_stringn(x, y - 1, plain(reason), available, p.alert);
-        } else {
-            for (slot, row) in rows
-                .iter()
-                .rev()
-                .take((y - u16::from(framed)) as usize)
-                .enumerate()
-            {
-                paint(&mut buf, y - 1 - slot as u16, x, available, row, &p);
-            }
         }
-    }
-    let label = if available >= 16 {
-        "Search  "
-    } else if available >= 4 {
-        "› "
-    } else {
-        ""
-    };
-    let counter = if available >= 32 {
-        format!("{total} result{}", if total == 1 { "" } else { "s" })
-    } else {
-        String::new()
-    };
-    let room = available.saturating_sub(label.width() + counter.width() + 2);
-    let text = if room == 0 {
-        String::new()
-    } else {
-        tail(&plain(query), room)
-    };
-    let input = format!("{label}{text}▏");
-    if available > 0 {
-        buf.set_stringn(x, y, &input, available, p.accent);
-        if !counter.is_empty() {
-            buf.set_string(w - x - counter.width() as u16, y, counter, p.muted);
-        }
-    }
-    Panel {
-        left: 0,
-        top: 0,
-        buffer: buf,
     }
 }
 
-fn paint(buf: &mut Buffer, y: u16, x: u16, width: usize, row: &Row<'_>, p: &Palette) {
+fn paint(buf: &mut Buffer, y: u16, x: u16, width: usize, row: &HistoryRow<'_>, p: &Palette) {
     if width < 4 {
         return;
     }
